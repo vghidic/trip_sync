@@ -28,22 +28,36 @@ fills in `fields`; everything else is the same for both kinds.
 
   <div class="split">
     <div class="card new-trip__form">
-      <form method="post" action="" novalidate>
-        {% csrf_token %}
-
-        {% block fields %}{% endblock %}
-
-        <div class="step-actions">
-          <a class="step-actions__back" href="{% url 'web:decisions' trip.slug %}">
-            <svg class="icon icon--sm" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
-            Cancel
-          </a>
-          <button class="btn" type="submit">
-            {{ propose.submit }}
-            <svg class="icon icon--sm" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
-          </button>
+      {% if voting_closed %}
+        <div class="banner" role="alert">
+          <div class="banner__body">
+            <p class="banner__title">Proposals are closed.</p>
+            <p class="banner__note">This trip is no longer accepting proposals.</p>
+          </div>
         </div>
-      </form>
+      {% else %}
+        <form method="post" action="" novalidate>
+          {% csrf_token %}
+          {% if form.non_field_errors %}
+            <div class="form-error" role="alert">
+              {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+            </div>
+          {% endif %}
+
+          {% block fields %}{% endblock %}
+
+          <div class="step-actions">
+            <a class="step-actions__back" href="{% url 'web:decisions' trip.slug %}">
+              <svg class="icon icon--sm" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
+              Cancel
+            </a>
+            <button class="btn" type="submit">
+              {{ propose.submit }}
+              <svg class="icon icon--sm" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+            </button>
+          </div>
+        </form>
+      {% endif %}
     </div>
 
     <aside class="split__rail stack stack--loose">
@@ -65,9 +79,9 @@ fills in `fields`; everything else is the same for both kinds.
       <div class="organizer-note">
         <svg class="icon icon--sm icon--muted icon--lead" aria-hidden="true"><use href="#i-info"></use></svg>
         <div>
-          <p class="organizer-note__title">You can change your mind.</p>
+          <p class="organizer-note__title">Your proposal is saved to this trip.</p>
           <p class="organizer-note__body">
-            Edit or delete anything you propose, right up until voting closes.
+            It is recorded with your account as the proposer.
           </p>
         </div>
       </div>

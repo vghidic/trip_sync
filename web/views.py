@@ -8,18 +8,20 @@ from decimal import ROUND_HALF_UP, Decimal
 from urllib.parse import urlencode
 
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_not_required
 from django.core.mail import send_mail
 from django.db import transaction
 from django.http import Http404
-from django.shortcuts import redirect, render, resolve_url
+from django.shortcuts import get_object_or_404, redirect, render, resolve_url
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from trips.models import (
+    ActivityProposal,
     Destination,
     ProposalStatus,
     ReadOnlyShareLink,
@@ -44,6 +46,8 @@ from .db_context import (
 )
 from .forms import (
     TRIP_CURRENCIES,
+    ActivityProposalForm,
+    DestinationProposalForm,
     LoginForm,
     RegisterForm,
     TripBasicsForm,
@@ -75,6 +79,13 @@ def _shell_for_trip(active_tab, trip):
         'trip': trip_context(trip),
         'active_tab': active_tab,
     }
+
+
+def _trip_for_member(slug, user):
+    return get_object_or_404(
+        Trip.objects.filter(participants=user),
+        slug=slug,
+    )
 
 
 AUTH_VARIANTS = {
@@ -576,31 +587,61 @@ def styleguide(request):
     return render(request, 'web/styleguide.html', context)
 
 
-def _chain(trip_slug):
-    """The decision chain with each item pointing at the screen that moves it."""
-    routes = {
-        'decision': lambda item: reverse('web:decision',
-                                         args=[trip_slug, item['slug']]),
-        'overview': lambda item: reverse('web:trip_overview', args=[trip_slug]),
-        'build': lambda item: reverse('web:itinerary_build', args=[trip_slug]),
-    }
-    return [dict(item, url=routes[item['route']](item))
-            for item in ui.DECISION_CHAIN]
-
-
 def decisions(request, slug):
     """Every decision between here and an itinerary, in order."""
-    chain = _chain(slug)
-    context = _shell(active_tab='decisions')
+    trip = _trip_for_member(slug, request.user)
+    chain = [
+        {
+            'number': number,
+            'kind': kind,
+            'title': title,
+            'blurb': blurb,
+            'result': '',
+            'meta': f'{count} proposal{"s" if count != 1 else ""}',
+            'state': 'open',
+            'status': 'Open',
+            'cta': 'Propose',
+            'url': reverse('web:propose', args=[slug, proposal_kind]),
+        }
+        for number, (kind, title, blurb, proposal_kind, count) in enumerate([
+            (
+                'Destination',
+                'Choose a destination',
+                'Suggest a place for the group to consider.',
+                'destination',
+                trip.destinations.exclude(
+                    status=ProposalStatus.REMOVED,
+                ).count(),
+            ),
+            (
+                'Activities',
+                'Choose activities',
+                'Suggest things to do at any proposed destination.',
+                'activity',
+                ActivityProposal.objects.filter(
+                    destination__trip=trip,
+                ).exclude(status=ProposalStatus.REMOVED).count(),
+            ),
+        ], start=1)
+    ]
+    trip_data = trip_context(trip)
+    pending_proposals = (
+        trip.destinations.filter(status=ProposalStatus.PROPOSED).count()
+        + ActivityProposal.objects.filter(
+            destination__trip=trip,
+            status=ProposalStatus.PROPOSED,
+        ).count()
+    )
+    context = _shell_for_trip('decisions', trip)
     context.update({
         'nav_section': 'trips',
         'chain': chain,
         'settled_count': sum(1 for i in chain if i['state'] == 'settled'),
         'open_count': sum(1 for i in chain if i['state'] == 'open'),
-        'pending_proposals': len(ui.PROPOSALS['pending']),
+        'pending_proposals': pending_proposals,
         'trip_progress': _segments(
-            ui.TRIP['decisions_settled'],
-            ui.TRIP['decisions_total'],
+            trip_data['decisions_settled'],
+            trip_data['decisions_total'],
         ),
     })
     return render(request, 'web/decisions_index.html', context)
@@ -608,25 +649,106 @@ def decisions(request, slug):
 
 def propose(request, slug, kind):
     """Suggest a destination or an activity to the group (FR-10, FR-11)."""
-    try:
-        form = ui.PROPOSE_FORMS[kind]
-    except KeyError:
+    proposal_forms = {
+        'destination': DestinationProposalForm,
+        'activity': ActivityProposalForm,
+    }
+    proposal_copy = {
+        'destination': {
+            'title': 'Propose a destination',
+            'crumb': 'Destination',
+            'eyebrow': 'For the trip',
+            'lede': 'Suggest a place for the group to consider.',
+            'submit': 'Propose destination',
+            'next_steps': ['The destination is saved for the group to review.'],
+        },
+        'activity': {
+            'title': 'Propose an activity',
+            'crumb': 'Activity',
+            'eyebrow': 'For the trip',
+            'lede': 'Suggest something to do at any destination under consideration.',
+            'submit': 'Propose activity',
+            'next_steps': ['The activity is saved under the selected destination.'],
+        },
+    }
+    if kind not in proposal_forms:
         raise Http404('Unknown proposal kind')
 
-    if request.method == 'POST':
+    trip = _trip_for_member(slug, request.user)
+    if request.method == 'POST' and trip.voting_closed_at:
+        messages.error(request, 'Proposals are closed for this trip.')
         return redirect('web:decisions', slug=slug)
 
-    context = _shell(active_tab='decisions')
-    context.update({'nav_section': 'trips', 'propose': form})
+    form_class = proposal_forms[kind]
+    form = form_class(
+        request.POST if request.method == 'POST' else None,
+        trip=trip,
+        proposed_by=request.user,
+    )
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, 'Your proposal has been saved.')
+        return redirect('web:decisions', slug=slug)
+
+    context = _shell_for_trip('decisions', trip)
+    context.update({
+        'nav_section': 'trips',
+        'propose': proposal_copy[kind],
+        'form': form,
+        'voting_closed': trip.voting_closed_at is not None,
+        'has_destinations': (
+            form.fields['destination'].queryset.exists()
+            if kind == 'activity' else True
+        ),
+    })
     return render(request, 'web/propose_%s.html' % kind, context)
 
 
 def proposals(request, slug):
-    """The organizer's queue of things to approve or reject (FR-13)."""
-    context = _shell(active_tab='decisions')
+    """The organizer's read-only list of proposals awaiting review."""
+    trip = _trip_for_member(slug, request.user)
+    if trip.organizer_id != request.user.pk:
+        raise Http404('Only the organizer can review proposals.')
+
+    entries = []
+    for destination in trip.destinations.select_related('created_by'):
+        entries.append((destination.created_at, {
+            'state': destination.status,
+            'name': destination.city,
+            'meta': f'Destination · {destination.country}',
+            'blurb': destination.description,
+            'by': destination.created_by.get_full_name()
+            or destination.created_by.get_username(),
+            'when': short_date(destination.created_at.date()),
+            'kind': 'Destination',
+            'note': destination.get_status_display(),
+        }))
+    for activity in ActivityProposal.objects.filter(
+        destination__trip=trip,
+    ).select_related('destination', 'proposed_by'):
+        entries.append((activity.created_at, {
+            'state': activity.status,
+            'name': activity.name,
+            'meta': (
+                f'{activity.destination.city} · {activity.estimated_cost} '
+                f'{trip.currency} · {activity.duration_minutes} min · '
+                f'{timezone.localtime(activity.start_at):%b %d %H:%M}'
+            ),
+            'blurb': activity.description,
+            'by': activity.proposed_by.get_full_name()
+            or activity.proposed_by.get_username(),
+            'when': short_date(activity.created_at.date()),
+            'kind': 'Activity',
+            'note': activity.get_status_display(),
+        }))
+    entries.sort(key=lambda entry: entry[0], reverse=True)
+    pending = [item for _, item in entries if item['state'] == ProposalStatus.PROPOSED]
+    decided = [item for _, item in entries if item['state'] != ProposalStatus.PROPOSED]
+
+    context = _shell_for_trip('decisions', trip)
     context.update({
         'nav_section': 'trips',
-        'proposals': ui.PROPOSALS,
+        'proposals': {'pending': pending, 'decided': decided},
     })
     return render(request, 'web/proposals.html', context)
 

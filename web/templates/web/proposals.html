@@ -9,9 +9,8 @@
     <p class="eyebrow">Organizer &middot; {{ proposals.pending|length }} waiting</p>
     <h1 class="page-head__title">What the group suggested.</h1>
     <p class="page-head__lede">
-      Approve what should go to a vote and say why you turned the rest down.
-      Approved ideas join the scoring; rejected ones stay visible, so nobody
-      wonders what happened to theirs.
+      Review the proposals saved for this trip. Approval and voting actions
+      will be added in a later step.
     </p>
   </div>
 
@@ -31,14 +30,7 @@
               <p class="proposal__blurb">{{ item.blurb }}</p>
             </div>
             <div class="proposal__actions">
-              <button class="btn" type="button">
-                <svg class="icon icon--sm" aria-hidden="true"><use href="#i-check"></use></svg>
-                Approve
-              </button>
-              <button class="btn btn--ghost" type="button">
-                <svg class="icon icon--sm" aria-hidden="true"><use href="#i-x"></use></svg>
-                Reject
-              </button>
+              <span class="badge">Awaiting review</span>
             </div>
           </article>
         {% endfor %}
@@ -69,20 +61,17 @@
       <div class="organizer-note">
         <svg class="icon icon--sm icon--muted icon--lead" aria-hidden="true"><use href="#i-info"></use></svg>
         <div>
-          <p class="organizer-note__title">A short list scores better.</p>
+          <p class="organizer-note__title">This list is read-only.</p>
           <p class="organizer-note__body">
-            Everyone scores every approved activity from 1 to 5. Four or five
-            proposals is about as much as a group will rate honestly.
+            Proposal approval and voting are not available yet.
           </p>
         </div>
       </div>
 
       <div class="rail-note">
-        <h2 class="rail-note__title">Rejecting isn&rsquo;t deleting.</h2>
+        <h2 class="rail-note__title">Proposals stay attached to their trip.</h2>
         <p class="rail-note__body">
-          A rejected proposal stays on this page with your reason against it.
-          The person who suggested it can edit and propose it again while
-          voting is open.
+          Each entry includes its destination, proposer and current status.
         </p>
       </div>
     </aside>

@@ -19,6 +19,13 @@
     {% endblock %}
 
     <main class="{% block page_class %}page{% endblock %}">
+      {% if messages %}
+        <div class="banner flow-lg" role="status">
+          <div class="banner__body">
+            {% for message in messages %}<p class="banner__note">{{ message }}</p>{% endfor %}
+          </div>
+        </div>
+      {% endif %}
       {% block content %}{% endblock %}
     </main>
 

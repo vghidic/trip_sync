@@ -11,6 +11,8 @@ from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.utils import timezone
 
+from trips.models import ActivityProposal, Destination, ProposalStatus
+
 
 class RegisterForm(forms.Form):
     name = forms.CharField(max_length=150)
@@ -217,3 +219,72 @@ class TripInviteForm(forms.Form):
         ).exists():
             raise forms.ValidationError('You’ve already invited them.')
         return email
+
+
+class DestinationProposalForm(forms.ModelForm):
+    class Meta:
+        model = Destination
+        fields = ['city', 'country', 'description']
+        widgets = {
+            'city': forms.TextInput(attrs={'class': 'input', 'maxlength': 100}),
+            'country': forms.TextInput(attrs={'class': 'input', 'maxlength': 100}),
+            'description': forms.Textarea(attrs={'class': 'textarea'}),
+        }
+
+    def __init__(self, *args, trip, proposed_by, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance.trip = trip
+        self.instance.created_by = proposed_by
+
+
+class ActivityProposalForm(forms.ModelForm):
+    start_at = forms.DateTimeField(
+        input_formats=['%Y-%m-%dT%H:%M'],
+        widget=forms.DateTimeInput(
+            format='%Y-%m-%dT%H:%M',
+            attrs={'class': 'input', 'type': 'datetime-local'},
+        ),
+    )
+
+    class Meta:
+        model = ActivityProposal
+        fields = [
+            'destination',
+            'name',
+            'estimated_cost',
+            'duration_minutes',
+            'start_at',
+            'description',
+        ]
+        widgets = {
+            'destination': forms.Select(attrs={'class': 'select'}),
+            'name': forms.TextInput(attrs={'class': 'input', 'maxlength': 200}),
+            'estimated_cost': forms.NumberInput(
+                attrs={'class': 'input', 'min': '0', 'step': '0.01'},
+            ),
+            'duration_minutes': forms.NumberInput(
+                attrs={'class': 'input', 'min': '1', 'step': '1'},
+            ),
+            'description': forms.Textarea(attrs={'class': 'textarea'}),
+        }
+
+    def __init__(self, *args, trip, proposed_by, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.trip = trip
+        self.instance.proposed_by = proposed_by
+        self.fields['destination'].queryset = Destination.objects.filter(
+            trip=trip,
+        ).exclude(status__in=[
+            ProposalStatus.REJECTED,
+            ProposalStatus.REMOVED,
+        ])
+        self.fields['destination'].empty_label = 'Choose a destination'
+
+    def clean_start_at(self):
+        start_at = self.cleaned_data['start_at']
+        activity_date = timezone.localtime(start_at).date()
+        if not self.trip.departure_date <= activity_date <= self.trip.return_date:
+            raise forms.ValidationError(
+                'Choose a date within the trip dates.',
+            )
+        return start_at

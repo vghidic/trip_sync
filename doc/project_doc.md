@@ -103,7 +103,7 @@ Prioritate: **M** = Must, **S** = Should, **C** = Could.
 | ID    | Cerința                                                                                     | Prioritate |
 | ----- | ------------------------------------------------------------------------------------------- | ---------- |
 | FR-10 | Participantul poate propune o destinație.                                                   | S          |
-| FR-11 | Participantul poate propune o activitate (nume, cost estimat, durată, categorie).           | S          |
+| FR-11 | Participantul poate propune o activitate (destinație, nume, cost estimat, durată, dată și oră). | S          |
 | FR-12 | Participantul poate edita sau șterge propriile propuneri, cât timp votarea nu este închisă. | S          |
 | FR-13 | Organizatorul poate aproba, respinge sau elimina o propunere.                               | S          |
 

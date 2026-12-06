@@ -21,7 +21,11 @@
         <div class="hub__actions">
           <a class="btn btn--ghost" href="{% url 'web:propose' trip.slug 'activity' %}">
             <svg class="icon icon--sm" aria-hidden="true"><use href="#i-plus"></use></svg>
-            Propose something
+            Propose an activity
+          </a>
+          <a class="btn btn--ghost" href="{% url 'web:propose' trip.slug 'destination' %}">
+            <svg class="icon icon--sm" aria-hidden="true"><use href="#i-pin"></use></svg>
+            Propose a destination
           </a>
         </div>
       </div>
