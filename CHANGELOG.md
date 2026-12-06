@@ -20,20 +20,34 @@
   ele), bugetul total, moneda și numărul de persoane. Primii trei pași sunt
   validați și ținuți în sesiune; excursia se salvează la pasul de buget, cu
   utilizatorul logat ca organizator și participant.
-  `budget_per_person` = buget total / persoane. Destinația dată la creare devine
-  `final_destination` (o `Destination` aprobată).
+  `budget_per_person` = buget total / persoane. Destinația introdusă la creare
+  se salvează ca propunere; nu este selectată automat drept destinație finală.
 - Pasul 4, invitații (FR-06): invitație pe email (câte un token per persoană,
   email trimis prin backend-ul de mail configurat), anularea unei invitații și
   linkul de grup, cu „New link” care îl revocă pe cel vechi. Ca la linkul
   read-only, tokenul brut al linkului de grup e afișat o singură dată și se
   păstrează doar hash-ul (nici în sesiune).
-- Teste: `NewTripTests` și `InviteStepTests` în `web/tests/test_trip_creation.py`
-  și `web/tests/test_invitations.py`.
+- Propuneri persistente pentru destinații și activități. O activitate poate fi
+  asociată oricărei destinații eligibile și include data și ora din excursie.
+- Votare pentru destinații (da/nu) și notare pentru activități (1–5); fiecare
+  membru are un vot curent per propunere, pe care îl poate schimba până la
+  închiderea votării. Membrii văd rezultatele agregate, iar organizatorul vede
+  buletinele individuale.
 
 ### Changed
 
 - Toate paginile cer utilizator autentificat (`LoginRequiredMiddleware`), cu
   excepția login, register, invitații și linkuri read-only.
+- Destinația opțională introdusă de organizator la creare rămâne propusă și nu
+  devine automat destinația finală.
+- Pagina deciziilor separă destinațiile de activități; overview-ul pune în prim
+  plan numele excursiei și arată următoarele decizii pentru ambele categorii.
+- Formularele de activități limitează `start_at` la perioada excursiei.
+  Numerele propunerilor sunt mai vizibile, iar controalele de vot/notare au
+  contururi și stări de interacțiune mai clare.
+- Codul view-urilor și testele sunt împărțite pe funcționalități; template-urile
+  sunt organizate în subfoldere după scop. Pagina organizatorului precizează
+  că lista de propuneri este momentan read-only.
 - Lista de pe `/` arată doar excursiile la care participă utilizatorul logat
   (R-04), cu numele excursiei; fără excursii apare un mesaj gol.
 - Pașii de creare sunt acum `basics`, `when`, `budget`, `invite`.
@@ -51,9 +65,9 @@
 - `settings.py` citește acum `.env`, la fel ca `docker compose`. Înainte,
   Django folosea parola implicită `trip_sync` în timp ce containerul era creat
   cu parola din `.env`, iar `migrate` eșua cu „password authentication failed”.
-- `new_trip_when.html` avea sintaxa de template stricată (`{% if %}` rupt pe
-  mai multe linii), iar pașii din `ui_data` nu aveau template-uri, deci fluxul
-  de creare crăpa după primul pas.
+- `web/templates/web/trips/new_trip_when.html` avea sintaxa stricată (`{% if %}`
+  rupt pe mai multe linii), iar pașii din `ui_data` nu aveau template-uri,
+  deci fluxul de creare crăpa după primul pas.
 
 ### Removed
 

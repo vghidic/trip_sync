@@ -55,6 +55,22 @@ Rămân publice: `/login/`, `/register/`, linkurile de invitație `/join/...` ș
 linkurile read-only `/share/...`. Formularul de pe linkul de invitație creează
 contul (sau autentifică) și adaugă utilizatorul în trip dacă invitația e activă.
 
+### Propuneri și votare
+
+Organizatorul poate introduce o destinație inițială la crearea excursiei, dar
+aceasta rămâne o propunere și nu devine automat destinația finală. Membrii pot
+propune destinații și activități; activitățile pot aparține oricărei destinații
+eligibile, iar data și ora lor trebuie să fie în perioada excursiei.
+
+Destinațiile se votează cu „da” sau „nu”, iar activitățile se notează de la 1 la
+5. Fiecare membru are un singur vot curent per propunere și îl poate schimba
+până când organizatorul închide votarea pentru excursie. Membrii văd rezultatele
+agregate; organizatorul poate vedea toate buletinele individuale.
+
+Pagina organizatorului cu propuneri este momentan doar pentru revizuire:
+aprobarea/respingerea propunerilor, editarea și ștergerea lor, precum și
+algoritmul de alegere a destinației finale nu sunt încă implementate.
+
 ### Teste
 
 Cu baza de date pornită (`docker compose up -d db`):
@@ -90,14 +106,12 @@ Rute:
 | `/trips/lisbon/decisions/`                     | Lista deciziilor, in ordine |
 | `/trips/lisbon/decisions/propose/activity/`    | Propunere activitate        |
 | `/trips/lisbon/decisions/propose/destination/` | Propunere destinatie        |
-| `/trips/lisbon/decisions/proposals/`           | Aprobare propuneri (organizator) |
-| `/trips/lisbon/decisions/activities/close/`    | Inchidere votare (organizator)   |
+| `/trips/lisbon/decisions/proposals/`           | Revizuire propuneri (organizator, read-only) |
+| `/trips/lisbon/decisions/activities/close/`    | Închidere votare pentru destinații și activități |
 | `/trips/lisbon/decisions/constraints/`         | Constrangeri inainte de generare |
 | `/trips/lisbon/itinerary/build/`               | Itinerar generat, cu motive      |
 | `/trips/lisbon/decisions/destination/`         | Vot destinatie (da/nu)      |
-| `/trips/lisbon/decisions/stay/`                | Vot cazare (o optiune)      |
 | `/trips/lisbon/decisions/activities/`          | Scoruri activitati (1-5)    |
-| `/trips/lisbon/decisions/transfers/`           | Vot transfer aeroport       |
 | `/trips/lisbon/itinerary/`                     | Itinerar pe zile            |
 | `/trips/lisbon/itinerary/map/`                 | Harta zilei: cazare, opriri, traseu |
 | `/trips/lisbon/itinerary/share/`               | Link read-only: creare / revocare |
@@ -117,7 +131,14 @@ Structura CSS (`web/static/web/css/`):
 - `components/*.css` - cate un fisier per componenta (buton, card, formular,
   stepper, optiune de vot, scala 1-5, timeline, etc.).
 - `pages/*.css` - putinele reguli specifice unui singur ecran.
-- `main.css` - singurul fisier legat in `base.html`; importa restul in ordine.
+- `main.css` - singurul fisier legat în `web/templates/web/layouts/base.html`;
+  importă restul în ordine.
+
+Codul UI este grupat după scop: view-urile sunt în `web/views/`, testele în
+`web/tests/`, iar paginile în subfolderele `web/templates/web/` (`accounts/`,
+`invitations/`, `trips/`, `decisions/`, `planning/`, `itinerary/`, `expenses/`,
+`sharing/` și `styleguide/`). Template-urile comune rămân în `layouts/` și
+`partials/`.
 
 Fotografiile lipsesc din prototip: fiecare slot `.photo--<nume>` are un gradient
 in `components/photo.css`. Pentru o poza reala, pune fisierul in

@@ -63,7 +63,7 @@ Un grup de prieteni poate decide rapid și echitabil ce activități include în
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | R-01 | Costul total al activităților selectate de algoritm nu poate depăși bugetul grupului. Costul unei activități este împărțit egal per persoană.                             |
 | R-02 | Scorul de preferință este un număr întreg între 1 și 5.                                                                                                                   |
-| R-03 | Un participant are un singur vot per activitate, pe care îl poate modifica până la închiderea votării.                                                                    |
+| R-03 | Un participant are cel mult un vot curent pentru fiecare destinație și activitate, pe care îl poate modifica până la închiderea votării.                                      |
 | R-04 | Doar membrii unui grup pot vedea și modifica datele grupului.                                                                                                             |
 | R-05 | Doar Organizatorul poate invita participanți, închide votarea, aproba itinerarul final și elimina membri.                                                                 |
 | R-06 | Un Participant poate genera un link read-only pentru Vizitatori, dar acesta oferă acces doar la itinerarul aprobat, fără solduri, costuri individuale sau date personale. |
@@ -113,9 +113,9 @@ Prioritate: **M** = Must, **S** = Should, **C** = Could.
 | ----- | ---------------------------------------------------------------------- | ---------- |
 | FR-14 | Participantul poate vota da/nu o destinație.                           | S          |
 | FR-15 | Participantul poate acorda un scor 1–5 unei activități.                | M          |
-| FR-16 | Participantul își poate modifica scorul înainte de închiderea votării. | S          |
-| FR-17 | Participantul poate vedea rezultatele votului.                         | S          |
-| FR-18 | Organizatorul poate închide votarea.                                   | C          |
+| FR-16 | Participantul își poate modifica votul pentru destinație sau scorul activității înainte de închiderea votării. | S          |
+| FR-17 | Membrii văd rezultatele agregate; Organizatorul poate vedea toate buletinele individuale. | S          |
+| FR-18 | Organizatorul poate închide votarea pentru destinații și activități.    | C          |
 
 ### 6.5 Algoritm de selecție
 
