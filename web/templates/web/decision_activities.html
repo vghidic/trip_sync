@@ -28,7 +28,13 @@
 
       <div class="decision__meta-row">
         <span>{{ decision.note }}</span>
-        <span class="decision__count">{{ decision.options|length }} proposals</span>
+        <span class="decision__count decision__count--emphasis">
+          <span class="decision__count-value">{{ decision.options|length }}</span>
+          <span>
+            {% if decision.options|length == 1 %}activity{% else %}activities{% endif %}
+            to score
+          </span>
+        </span>
       </div>
 
       <div class="decision__meta-row">
@@ -48,6 +54,7 @@
             <div>
               <h2 class="score-row__title">{{ option.name }}</h2>
               <p class="score-row__meta">
+                <span class="score-row__meta-item">{{ option.destination }}</span>
                 <span class="score-row__meta-item">{{ option.cost }}</span>
                 <span class="score-row__meta-item">
                   <svg class="icon icon--sm" aria-hidden="true"><use href="#i-clock"></use></svg>
@@ -67,16 +74,37 @@
             </div>
 
             <div class="score-row__foot">
-              <span class="score-row__own">Your score &middot; draft</span>
-              <div class="scale" role="group"
-                   aria-label="Your score for {{ option.name }}">
-                {% for step in score_range %}
-                  <button class="scale__step{% if step == option.my_score %} is-chosen{% endif %}"
-                          type="button">{{ step }}</button>
-                {% endfor %}
-              </div>
+              <span class="score-row__own">
+                Your score &middot; {{ option.my_score|default:"Not submitted" }}
+              </span>
+              {% if voting_closed %}
+                <span class="badge">Voting closed</span>
+              {% else %}
+                <form class="scale" role="group"
+                      aria-label="Your score for {{ option.name }}"
+                      method="post" action="">
+                  {% csrf_token %}
+                  <input type="hidden" name="activity" value="{{ option.id }}">
+                  {% for step in score_range %}
+                    <button class="scale__step{% if step == option.my_score %} is-chosen{% endif %}"
+                            type="submit" name="score" value="{{ step }}">{{ step }}</button>
+                  {% endfor %}
+                </form>
+              {% endif %}
             </div>
+            {% if organizer_view %}
+              <p class="score-row__submitted">
+                All scores:
+                {% for ballot in option.ballots %}
+                  {{ ballot.name }}: {{ ballot.score }}{% if not forloop.last %} · {% endif %}
+                {% empty %}
+                  No scores yet.
+                {% endfor %}
+              </p>
+            {% endif %}
           </article>
+        {% empty %}
+          <p class="field__hint">No activities are currently open for scoring.</p>
         {% endfor %}
       </div>
 

@@ -22,6 +22,23 @@
     white-space: nowrap;
 }
 
+.decision__count--emphasis {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--s-2);
+    padding: var(--s-1) var(--s-3);
+    border: 1px solid var(--c-line-strong);
+    border-radius: var(--r-md);
+    background: var(--c-surface);
+}
+
+.decision__count-value {
+    color: var(--c-ink);
+    font-size: var(--t-display-s);
+    font-weight: 600;
+    line-height: 1;
+}
+
 .decision__options {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

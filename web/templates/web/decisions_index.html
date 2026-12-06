@@ -33,7 +33,15 @@
         <div class="card__body stack">
           <div class="section-head">
             <h2>Proposed destinations</h2>
-            <span class="badge badge--count">{{ destinations|length }}</span>
+            <span class="decision__count decision__count--emphasis">
+              <span class="decision__count-value">{{ destinations|length }}</span>
+              <span>
+                {% if destinations|length == 1 %}destination{% else %}destinations{% endif %}
+              </span>
+            </span>
+            <a class="link-quiet" href="{% url 'web:decision' trip.slug 'destination' %}">
+              Vote
+            </a>
           </div>
           {% for destination in destinations %}
             <article class="proposal">
@@ -61,7 +69,15 @@
         <div class="card__body stack">
           <div class="section-head">
             <h2>Proposed activities</h2>
-            <span class="badge badge--count">{{ activities|length }}</span>
+            <span class="decision__count decision__count--emphasis">
+              <span class="decision__count-value">{{ activities|length }}</span>
+              <span>
+                {% if activities|length == 1 %}activity{% else %}activities{% endif %}
+              </span>
+            </span>
+            <a class="link-quiet" href="{% url 'web:decision' trip.slug 'activities' %}">
+              Score
+            </a>
           </div>
           {% for activity in activities %}
             <article class="proposal">
@@ -107,25 +123,29 @@
         </p>
       </div></div>
 
-      <div class="card card--tint next-decision">
-        <div class="next-decision__head">
-          <span class="next-decision__label">Organizer only</span>
+      {% if is_organizer %}
+        <div class="card card--tint next-decision">
+          <div class="next-decision__head">
+            <span class="next-decision__label">Organizer only</span>
+          </div>
+          <div class="stack stack--tight flow-sm">
+            <a class="btn btn--spread" href="{% url 'web:proposals' trip.slug %}">
+              Review {{ pending_proposals }} proposal{{ pending_proposals|pluralize }}
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+            </a>
+            {% if not trip.voting_closed_at %}
+              <a class="btn btn--ghost btn--spread" href="{% url 'web:close_vote' trip.slug 'activities' %}">
+                Close destination and activity voting
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+              </a>
+            {% endif %}
+            <a class="btn btn--ghost btn--spread" href="{% url 'web:constraints' trip.slug %}">
+              Set build constraints
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+            </a>
+          </div>
         </div>
-        <div class="stack stack--tight flow-sm">
-          <a class="btn btn--spread" href="{% url 'web:proposals' trip.slug %}">
-            Review {{ pending_proposals }} proposal{{ pending_proposals|pluralize }}
-            <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
-          </a>
-          <a class="btn btn--ghost btn--spread" href="{% url 'web:close_vote' trip.slug 'activities' %}">
-            Close the Saturday vote
-            <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
-          </a>
-          <a class="btn btn--ghost btn--spread" href="{% url 'web:constraints' trip.slug %}">
-            Set build constraints
-            <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
-          </a>
-        </div>
-      </div>
+      {% endif %}
     </aside>
   </div>
 {% endblock %}

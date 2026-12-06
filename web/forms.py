@@ -112,8 +112,7 @@ class TripBasicsForm(forms.Form):
         },
     )
     description = forms.CharField(required=False, widget=forms.Textarea)
-    # Where the group is going, if the organizer already knows. Left empty,
-    # the group proposes destinations and votes on them later (FR-10, FR-14).
+    # An optional destination proposal from the organizer (FR-10).
     city = forms.CharField(required=False, max_length=100)
     country = forms.CharField(required=False, max_length=100)
 
@@ -292,3 +291,27 @@ class ActivityProposalForm(forms.ModelForm):
                 'Choose a date within the trip dates.',
             )
         return start_at
+
+
+class DestinationVoteForm(forms.Form):
+    destination = forms.ModelChoiceField(queryset=Destination.objects.none())
+    value = forms.ChoiceField(choices=[('yes', 'Yes'), ('no', 'No')])
+
+    def __init__(self, *args, trip, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['destination'].queryset = Destination.objects.filter(
+            trip=trip,
+            status__in=[ProposalStatus.PROPOSED, ProposalStatus.APPROVED],
+        )
+
+
+class ActivityRatingForm(forms.Form):
+    activity = forms.ModelChoiceField(queryset=ActivityProposal.objects.none())
+    score = forms.IntegerField(min_value=1, max_value=5)
+
+    def __init__(self, *args, trip, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['activity'].queryset = ActivityProposal.objects.filter(
+            destination__trip=trip,
+            status__in=[ProposalStatus.PROPOSED, ProposalStatus.APPROVED],
+        )

@@ -23,10 +23,14 @@
             <span class="segments__item{% if filled %} is-done{% endif %}"></span>
           {% endfor %}
         </div>
-        <p class="meta">
-          Still to vote: {{ close.outstanding|join:", " }} &middot; due
-          {{ close.due }}
-        </p>
+        {% if voting_closed %}
+          <p class="meta">Voting is already closed.</p>
+        {% else %}
+          <p class="meta">
+            Still to vote: {{ close.outstanding|join:", " }} &middot;
+            voting is {{ close.due|lower }}
+          </p>
+        {% endif %}
 
         <div class="confirm__effects">
           {% for effect in close.effects %}
@@ -39,16 +43,22 @@
           {% endfor %}
         </div>
 
-        <form class="confirm__actions" method="post" action="">
-          {% csrf_token %}
-          <button class="btn" type="submit">
-            Close voting now
-            <svg class="icon icon--sm" aria-hidden="true"><use href="#i-check"></use></svg>
-          </button>
+        {% if voting_closed %}
           <a class="step-actions__back" href="{% url 'web:decisions' trip.slug %}">
-            Leave it open
+            Back to decisions
           </a>
-        </form>
+        {% else %}
+          <form class="confirm__actions" method="post" action="">
+            {% csrf_token %}
+            <button class="btn" type="submit">
+              Close voting now
+              <svg class="icon icon--sm" aria-hidden="true"><use href="#i-check"></use></svg>
+            </button>
+            <a class="step-actions__back" href="{% url 'web:decisions' trip.slug %}">
+              Leave it open
+            </a>
+          </form>
+        {% endif %}
 
       </div></div>
     </div>
