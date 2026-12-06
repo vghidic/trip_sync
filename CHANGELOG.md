@@ -27,7 +27,8 @@
   linkul de grup, cu „New link” care îl revocă pe cel vechi. Ca la linkul
   read-only, tokenul brut al linkului de grup e afișat o singură dată și se
   păstrează doar hash-ul (nici în sesiune).
-- Teste: `NewTripTests` și `InviteStepTests` în `web/tests.py`.
+- Teste: `NewTripTests` și `InviteStepTests` în `web/tests/test_trip_creation.py`
+  și `web/tests/test_invitations.py`.
 
 ### Changed
 

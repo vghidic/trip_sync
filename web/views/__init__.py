@@ -1,0 +1,51 @@
+"""Public view functions for the app URL configuration."""
+
+from .accounts import login_view, logout_view, register_view
+from .collaboration import (
+    join,
+    join_expired,
+    join_welcome,
+    share_expired,
+    share_manage,
+    share_view,
+)
+from .decisions import (
+    close_vote,
+    constraints,
+    decision,
+    decisions,
+    itinerary_build,
+    proposals,
+    propose,
+    styleguide,
+)
+from .expenses import balances, expense_new, itinerary_map, money
+from .trips import itinerary, new_trip, trip_overview, trips
+
+__all__ = [
+    'login_view',
+    'register_view',
+    'logout_view',
+    'trips',
+    'trip_overview',
+    'itinerary',
+    'new_trip',
+    'styleguide',
+    'decision',
+    'decisions',
+    'propose',
+    'proposals',
+    'close_vote',
+    'constraints',
+    'itinerary_build',
+    'join',
+    'join_expired',
+    'join_welcome',
+    'share_manage',
+    'share_view',
+    'share_expired',
+    'itinerary_map',
+    'money',
+    'expense_new',
+    'balances',
+]

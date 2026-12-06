@@ -1,0 +1,117 @@
+{% extends "web/layouts/base.html" %}
+
+{% block title %}{{ decision.title }} &middot; {{ trip.destination }}{% endblock %}
+
+{% block content %}
+  {% include "web/partials/trip_header.html" %}
+
+  <div class="page-head">
+    <p class="eyebrow">{{ decision.index }}</p>
+    <h1 class="page-head__title">{{ decision.title }}</h1>
+    <p class="page-head__lede">{{ decision.lede }}</p>
+  </div>
+
+  <div class="split">
+    <div class="stack">
+
+      <div class="strip">
+        {% for stat in decision.stats %}
+          <div class="strip__item">
+            <svg class="icon" aria-hidden="true"><use href="#i-{{ stat.icon }}"></use></svg>
+            <span>
+              <span class="strip__label">{{ stat.label }}</span>
+              <span class="strip__value">{{ stat.value }}</span>
+            </span>
+          </div>
+        {% endfor %}
+      </div>
+
+      <div class="decision__meta-row">
+        <span>{{ decision.note }}</span>
+        <span class="decision__count decision__count--emphasis">
+          <span class="decision__count-value">{{ decision.options|length }}</span>
+          <span>
+            {% if decision.options|length == 1 %}activity{% else %}activities{% endif %}
+            to score
+          </span>
+        </span>
+      </div>
+
+      <div class="decision__meta-row">
+        <span>Got an idea of your own?</span>
+        <a class="btn btn--ghost btn--sm"
+           href="{% url 'web:propose' trip.slug 'activity' %}">
+          <svg class="icon icon--sm" aria-hidden="true"><use href="#i-plus"></use></svg>
+          Propose an activity
+        </a>
+      </div>
+
+      <div class="decision__activities">
+        {% for option in decision.options %}
+          <article class="score-row">
+            <span class="photo photo--{{ option.photo }} photo--thumb-lg"></span>
+
+            <div>
+              <h2 class="score-row__title">{{ option.name }}</h2>
+              <p class="score-row__meta">
+                <span class="score-row__meta-item">{{ option.destination }}</span>
+                <span class="score-row__meta-item">{{ option.cost }}</span>
+                <span class="score-row__meta-item">
+                  <svg class="icon icon--sm" aria-hidden="true"><use href="#i-clock"></use></svg>
+                  {{ option.duration }}
+                </span>
+              </p>
+            </div>
+
+            <div class="score-row__mean">
+              <p>
+                <span class="score-row__value">{{ option.score }}</span>
+                <span class="score-row__out-of">/ 5</span>
+              </p>
+              <p class="score-row__submitted">
+                Mean &middot; {{ option.submitted }} submitted
+              </p>
+            </div>
+
+            <div class="score-row__foot">
+              <span class="score-row__own">
+                Your score &middot; {{ option.my_score|default:"Not submitted" }}
+              </span>
+              {% if voting_closed %}
+                <span class="badge">Voting closed</span>
+              {% else %}
+                <form class="scale" role="group"
+                      aria-label="Your score for {{ option.name }}"
+                      method="post" action="">
+                  {% csrf_token %}
+                  <input type="hidden" name="activity" value="{{ option.id }}">
+                  {% for step in score_range %}
+                    <button class="scale__step{% if step == option.my_score %} is-chosen{% endif %}"
+                            type="submit" name="score" value="{{ step }}">{{ step }}</button>
+                  {% endfor %}
+                </form>
+              {% endif %}
+            </div>
+            {% if organizer_view %}
+              <p class="score-row__submitted">
+                All scores:
+                {% for ballot in option.ballots %}
+                  {{ ballot.name }}: {{ ballot.score }}{% if not forloop.last %} · {% endif %}
+                {% empty %}
+                  No scores yet.
+                {% endfor %}
+              </p>
+            {% endif %}
+          </article>
+        {% empty %}
+          <p class="field__hint">No activities are currently open for scoring.</p>
+        {% endfor %}
+      </div>
+
+    </div>
+
+    <aside class="split__rail">
+      {% include "web/partials/decision_rail.html" %}
+    </aside>
+  </div>
+{% endblock %}
