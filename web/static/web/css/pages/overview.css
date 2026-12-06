@@ -2,6 +2,7 @@
 
 .overview__hero {
     border-radius: var(--r-lg);
+    background: var(--c-primary);
 }
 
 .friends-card {

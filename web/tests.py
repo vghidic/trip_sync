@@ -389,6 +389,62 @@ class ProposalFormTests(TestCase):
         self.assertIn('start_at', response.context['form'].errors)
         self.assertFalse(ActivityProposal.objects.exists())
 
+    def test_activity_date_picker_is_limited_to_trip_dates(self):
+        response = self.client.get(self.proposal_url('activity'))
+
+        self.assertContains(
+            response,
+            f'min="{self.departure.isoformat()}T00:00"',
+        )
+        self.assertContains(
+            response,
+            f'max="{self.return_date.isoformat()}T23:59"',
+        )
+
+    def test_decisions_page_shows_destinations_and_activities_in_separate_columns(self):
+        destination = self.create_destination(self.trip, 'Porto')
+        ActivityProposal.objects.create(
+            destination=destination,
+            proposed_by=self.user,
+            name='Riverside walk',
+            estimated_cost=Decimal('12.50'),
+            duration_minutes=90,
+            start_at=timezone.now(),
+        )
+
+        response = self.client.get(reverse('web:decisions', args=[self.trip.slug]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Proposed destinations')
+        self.assertContains(response, 'Proposed activities')
+        self.assertContains(response, 'Porto')
+        self.assertContains(response, 'Riverside walk')
+        self.assertEqual(len(response.context['destinations']), 2)
+        self.assertEqual(len(response.context['activities']), 1)
+
+    def test_overview_uses_trip_name_and_shows_both_next_decisions(self):
+        response = self.client.get(reverse('web:trip_overview', args=[self.trip.slug]))
+
+        self.assertContains(
+            response,
+            f'<h1 class="photo__title">{self.trip.name}</h1>',
+            html=True,
+        )
+        self.assertContains(response, 'Choose a destination')
+        self.assertContains(response, 'Choose activities')
+        self.assertContains(response, 'Lisbon, Portugal is selected.')
+        self.assertNotContains(response, 'badge--place photo__chip')
+
+    def test_overview_shows_destination_as_open_when_none_is_selected(self):
+        self.trip.final_destination = None
+        self.trip.save(update_fields=['final_destination'])
+
+        response = self.client.get(reverse('web:trip_overview', args=[self.trip.slug]))
+
+        self.assertContains(response, '1 destination proposal to consider.')
+        self.assertContains(response, 'Choose a destination')
+        self.assertContains(response, 'Open')
+
     def test_non_member_cannot_open_proposal_form(self):
         other_user = get_user_model().objects.create_user(
             username='other@example.com',

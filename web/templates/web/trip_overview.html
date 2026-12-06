@@ -1,6 +1,6 @@
 {% extends "web/base.html" %}
 
-{% block title %}{{ trip.destination }} &middot; Overview{% endblock %}
+{% block title %}{{ trip.name }} &middot; Overview{% endblock %}
 
 {% block content %}
   {% include "web/partials/trip_header.html" %}
@@ -8,14 +8,9 @@
   <div class="split">
     <div>
 
-      <div class="photo photo--{{ trip.photo }} photo--hero photo--overlay overview__hero">
-        <span class="badge badge--place photo__chip">
-          <svg class="icon icon--sm" aria-hidden="true"><use href="#i-pin"></use></svg>
-          {{ trip.country }}
-        </span>
+      <div class="photo photo--hero overview__hero">
         <div class="photo__content">
-          <h1 class="photo__title">{{ trip.destination }}</h1>
-          <p class="photo__sub">{{ trip.tagline }}</p>
+          <h1 class="photo__title">{{ trip.name }}</h1>
         </div>
       </div>
 
@@ -76,24 +71,28 @@
           {% endfor %}
         </div>
         <p class="progress-block__note">
-          Next, where to sleep.
+          {{ destination_count }} destination{{ destination_count|pluralize }} and
+          {{ activity_count }} activit{{ activity_count|pluralize:"y,ies" }} are under consideration.
         </p>
       </div>
 
-      <div class="card card--tint next-decision">
-        <div class="next-decision__head">
-          <span class="next-decision__label">Next decision</span>
-          <span class="next-decision__due">Due {{ next_decision.due }}</span>
+      {% for decision in next_decisions %}
+        <div class="card card--tint next-decision">
+          <div class="next-decision__head">
+            <span class="next-decision__label">{{ decision.label }}</span>
+            <span class="next-decision__due">{{ decision.status }}</span>
+          </div>
+          <svg class="icon icon--xl next-decision__icon" aria-hidden="true">
+            <use href="#i-{{ decision.icon }}"></use>
+          </svg>
+          <h2 class="next-decision__title">{{ decision.title }}</h2>
+          <p class="next-decision__meta">{{ decision.summary }}</p>
+          <a class="btn btn--spread next-decision__cta" href="{{ decision.url }}">
+            {{ decision.cta }}
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+          </a>
         </div>
-        <svg class="icon icon--xl next-decision__icon" aria-hidden="true"><use href="#i-bed"></use></svg>
-        <h2 class="next-decision__title">{{ next_decision.title }}</h2>
-        <p class="next-decision__meta">{{ next_decision.summary }}</p>
-        <a class="btn btn--spread next-decision__cta"
-           href="{% url 'web:decision' trip.slug next_decision.slug %}">
-          Your vote is next
-          <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
-        </a>
-      </div>
+      {% endfor %}
 
       <div class="agreed">
         <div class="agreed__head">

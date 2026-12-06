@@ -279,6 +279,10 @@ class ActivityProposalForm(forms.ModelForm):
             ProposalStatus.REMOVED,
         ])
         self.fields['destination'].empty_label = 'Choose a destination'
+        self.fields['start_at'].widget.attrs.update({
+            'min': f'{trip.departure_date.isoformat()}T00:00',
+            'max': f'{trip.return_date.isoformat()}T23:59',
+        })
 
     def clean_start_at(self):
         start_at = self.cleaned_data['start_at']

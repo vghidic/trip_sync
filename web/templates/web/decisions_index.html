@@ -6,70 +6,87 @@
   {% include "web/partials/trip_header.html" %}
 
   <div class="page-head">
-    <p class="eyebrow">{{ trip.destination }} &middot; {{ trip.dates }}</p>
+    <p class="eyebrow">{{ trip.dates }}</p>
     <h1 class="page-head__title">What&rsquo;s left to decide.</h1>
   </div>
 
+  <div class="hub__head">
+    <p class="meta">
+      {{ destinations|length }} destination{{ destinations|length|pluralize }} ·
+      {{ activities|length }} activit{{ activities|length|pluralize:"y,ies" }} to consider
+    </p>
+    <div class="hub__actions">
+      <a class="btn btn--ghost" href="{% url 'web:propose' trip.slug 'destination' %}">
+        <svg class="icon icon--sm" aria-hidden="true"><use href="#i-pin"></use></svg>
+        Propose a destination
+      </a>
+      <a class="btn btn--ghost" href="{% url 'web:propose' trip.slug 'activity' %}">
+        <svg class="icon icon--sm" aria-hidden="true"><use href="#i-plus"></use></svg>
+        Propose an activity
+      </a>
+    </div>
+  </div>
+
   <div class="split">
-    <div>
-
-      <div class="hub__head">
-        <p class="meta">
-          {{ settled_count }} settled &middot; {{ open_count }} open &middot;
-          {{ pending_proposals }} proposal{{ pending_proposals|pluralize }} waiting
-        </p>
-        <div class="hub__actions">
-          <a class="btn btn--ghost" href="{% url 'web:propose' trip.slug 'activity' %}">
-            <svg class="icon icon--sm" aria-hidden="true"><use href="#i-plus"></use></svg>
-            Propose an activity
-          </a>
-          <a class="btn btn--ghost" href="{% url 'web:propose' trip.slug 'destination' %}">
-            <svg class="icon icon--sm" aria-hidden="true"><use href="#i-pin"></use></svg>
-            Propose a destination
-          </a>
-        </div>
-      </div>
-
-      <ol class="chain">
-        {% for item in chain %}
-          <li class="chain__item is-{{ item.state }}">
-            <span class="chain__number">
-              {% if item.state == 'settled' %}
-                <svg class="icon icon--sm" aria-hidden="true"><use href="#i-check"></use></svg>
-              {% else %}
-                {{ item.number }}
-              {% endif %}
-            </span>
-
-            <div>
-              <span class="chain__kind">{{ item.kind }}</span>
-              <h2 class="chain__title">{{ item.title }}</h2>
-              <p class="chain__blurb">{{ item.blurb }}</p>
-              {% if item.result %}
-                <p class="chain__result">
-                  <svg class="icon icon--sm" aria-hidden="true"><use href="#i-check-circle"></use></svg>
-                  {{ item.result }}
+    <div class="grid-2">
+      <section class="card">
+        <div class="card__body stack">
+          <div class="section-head">
+            <h2>Proposed destinations</h2>
+            <span class="badge badge--count">{{ destinations|length }}</span>
+          </div>
+          {% for destination in destinations %}
+            <article class="proposal">
+              <div>
+                <p class="proposal__who">
+                  Proposed by {{ destination.created_by.get_full_name|default:destination.created_by.username }}
                 </p>
-              {% endif %}
-              <p class="chain__meta">{{ item.meta }}</p>
-            </div>
+                <h3 class="proposal__title">{{ destination.city }}</h3>
+                <p class="proposal__meta">{{ destination.country }}</p>
+                {% if destination.description %}
+                  <p class="proposal__blurb">{{ destination.description }}</p>
+                {% endif %}
+              </div>
+              <span class="badge{% if destination.status == 'approved' %} badge--ok{% else %} badge--soft{% endif %}">
+                {{ destination.get_status_display }}
+              </span>
+            </article>
+          {% empty %}
+            <p class="field__hint">No destinations have been proposed yet.</p>
+          {% endfor %}
+        </div>
+      </section>
 
-            <div class="chain__side">
-              {% if item.state == 'open' %}
-                <span class="badge badge--soft">{{ item.status }}</span>
-                <a class="btn btn--sm" href="{{ item.url }}">{{ item.cta }}</a>
-              {% elif item.state == 'settled' %}
-                <span class="badge badge--ok">{{ item.status }}</span>
-                <a class="link-quiet" href="{{ item.url }}">{{ item.cta }}</a>
-              {% else %}
-                <span class="badge">{{ item.status }}</span>
-                <a class="link-quiet" href="{{ item.url }}">{{ item.cta }}</a>
-              {% endif %}
-            </div>
-          </li>
-        {% endfor %}
-      </ol>
-
+      <section class="card">
+        <div class="card__body stack">
+          <div class="section-head">
+            <h2>Proposed activities</h2>
+            <span class="badge badge--count">{{ activities|length }}</span>
+          </div>
+          {% for activity in activities %}
+            <article class="proposal">
+              <div>
+                <p class="proposal__who">
+                  Proposed by {{ activity.proposed_by.get_full_name|default:activity.proposed_by.username }}
+                </p>
+                <h3 class="proposal__title">{{ activity.name }}</h3>
+                <p class="proposal__meta">
+                  {{ activity.destination.city }} · {{ activity.estimated_cost }} {{ trip.currency }}
+                  · {{ activity.duration_minutes }} min · {{ activity.start_at|date:"M j, H:i" }}
+                </p>
+                {% if activity.description %}
+                  <p class="proposal__blurb">{{ activity.description }}</p>
+                {% endif %}
+              </div>
+              <span class="badge{% if activity.status == 'approved' %} badge--ok{% else %} badge--soft{% endif %}">
+                {{ activity.get_status_display }}
+              </span>
+            </article>
+          {% empty %}
+            <p class="field__hint">No activities have been proposed yet.</p>
+          {% endfor %}
+        </div>
+      </section>
     </div>
 
     <aside class="split__rail stack stack--loose">
@@ -85,8 +102,8 @@
           {% endfor %}
         </div>
         <p class="progress-block__note">
-          Three votes are still open and two people have not had their say on
-          the Saturday.
+          {{ destinations|length }} destinations and {{ activities|length }}
+          activities are under consideration.
         </p>
       </div></div>
 

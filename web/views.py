@@ -218,13 +218,70 @@ def trips(request):
 
 
 def trip_overview(request, slug):
-    context = _shell_for_trip('overview', trip_for_slug(slug))
+    trip = _trip_for_member(slug, request.user)
+    trip_data = trip_context(trip)
+    destinations = trip.destinations.exclude(
+        status__in=[ProposalStatus.REJECTED, ProposalStatus.REMOVED],
+    )
+    activities = ActivityProposal.objects.filter(
+        destination__trip=trip,
+    ).exclude(status__in=[
+        ProposalStatus.REJECTED,
+        ProposalStatus.REMOVED,
+    ])
+    destination_count = destinations.count()
+    activity_count = activities.count()
+    activity_destination_count = activities.values('destination_id').distinct().count()
+    decisions_url = reverse('web:decisions', args=[trip.slug])
+    destination = trip.final_destination
+    if destination:
+        destination_summary = f'{destination.city}, {destination.country} is selected.'
+    elif destination_count:
+        destination_label = 'proposal' if destination_count == 1 else 'proposals'
+        destination_summary = (
+            f'{destination_count} destination {destination_label} to consider.'
+        )
+    else:
+        destination_summary = 'No destination proposals yet.'
+    if activity_count:
+        activity_label = 'activity' if activity_count == 1 else 'activities'
+        destination_label = (
+            'destination' if activity_destination_count == 1 else 'destinations'
+        )
+        activity_summary = (
+            f'{activity_count} {activity_label} proposed across '
+            f'{activity_destination_count} {destination_label}.'
+        )
+    else:
+        activity_summary = 'No activity proposals yet.'
+    context = _shell_for_trip('overview', trip)
     context.update({
         'nav_section': 'trips',
-        'next_decision': ui.NEXT_DECISION,
+        'next_decisions': [
+            {
+                'label': 'Destination',
+                'title': 'Choose a destination',
+                'summary': destination_summary,
+                'status': 'Selected' if destination else 'Open',
+                'icon': 'pin',
+                'cta': 'Review destinations',
+                'url': decisions_url,
+            },
+            {
+                'label': 'Activities',
+                'title': 'Choose activities',
+                'summary': activity_summary,
+                'status': 'Open',
+                'icon': 'list',
+                'cta': 'Review activities',
+                'url': decisions_url,
+            },
+        ],
+        'destination_count': destination_count,
+        'activity_count': activity_count,
         'trip_progress': _segments(
-            ui.TRIP['decisions_settled'],
-            ui.TRIP['decisions_total'],
+            trip_data['decisions_settled'],
+            trip_data['decisions_total'],
         ),
     })
     return render(request, 'web/trip_overview.html', context)
@@ -590,40 +647,17 @@ def styleguide(request):
 def decisions(request, slug):
     """Every decision between here and an itinerary, in order."""
     trip = _trip_for_member(slug, request.user)
-    chain = [
-        {
-            'number': number,
-            'kind': kind,
-            'title': title,
-            'blurb': blurb,
-            'result': '',
-            'meta': f'{count} proposal{"s" if count != 1 else ""}',
-            'state': 'open',
-            'status': 'Open',
-            'cta': 'Propose',
-            'url': reverse('web:propose', args=[slug, proposal_kind]),
-        }
-        for number, (kind, title, blurb, proposal_kind, count) in enumerate([
-            (
-                'Destination',
-                'Choose a destination',
-                'Suggest a place for the group to consider.',
-                'destination',
-                trip.destinations.exclude(
-                    status=ProposalStatus.REMOVED,
-                ).count(),
-            ),
-            (
-                'Activities',
-                'Choose activities',
-                'Suggest things to do at any proposed destination.',
-                'activity',
-                ActivityProposal.objects.filter(
-                    destination__trip=trip,
-                ).exclude(status=ProposalStatus.REMOVED).count(),
-            ),
-        ], start=1)
-    ]
+    destinations = list(
+        trip.destinations.filter(
+            status__in=[ProposalStatus.PROPOSED, ProposalStatus.APPROVED],
+        ).select_related('created_by')
+    )
+    activities = list(
+        ActivityProposal.objects.filter(
+            destination__trip=trip,
+            status__in=[ProposalStatus.PROPOSED, ProposalStatus.APPROVED],
+        ).select_related('destination', 'proposed_by')
+    )
     trip_data = trip_context(trip)
     pending_proposals = (
         trip.destinations.filter(status=ProposalStatus.PROPOSED).count()
@@ -635,9 +669,8 @@ def decisions(request, slug):
     context = _shell_for_trip('decisions', trip)
     context.update({
         'nav_section': 'trips',
-        'chain': chain,
-        'settled_count': sum(1 for i in chain if i['state'] == 'settled'),
-        'open_count': sum(1 for i in chain if i['state'] == 'open'),
+        'destinations': destinations,
+        'activities': activities,
         'pending_proposals': pending_proposals,
         'trip_progress': _segments(
             trip_data['decisions_settled'],
