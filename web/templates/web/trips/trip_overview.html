@@ -1,0 +1,112 @@
+{% extends "web/layouts/base.html" %}
+
+{% block title %}{{ trip.name }} &middot; Overview{% endblock %}
+
+{% block content %}
+  {% include "web/partials/trip_header.html" %}
+
+  <div class="split">
+    <div>
+
+      <div class="photo photo--hero overview__hero">
+        <div class="photo__content">
+          <h1 class="photo__title">{{ trip.name }}</h1>
+        </div>
+      </div>
+
+      <div class="card friends-card">
+        <div class="card__body">
+          <div class="friends-card__head">
+            <span class="friends-card__label">Friends</span>
+            <a class="friends-card__invite" href="#">
+              <svg class="icon icon--sm" aria-hidden="true"><use href="#i-user-plus"></use></svg>
+              Invite
+            </a>
+          </div>
+          <div class="people">
+            {% for friend in trip.friends %}
+              <span class="people__person">
+                <span class="avatar{% if friend.is_me %} avatar--me{% endif %}">
+                  {{ friend.initials }}
+                </span>
+                <span class="people__name">{{ friend.name }}</span>
+              </span>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="split__rail stack stack--loose">
+
+      <div class="grid-2">
+        <div class="stat">
+          <p class="stat__head">
+            <svg class="icon icon--sm" aria-hidden="true"><use href="#i-calendar"></use></svg>
+            Dates set
+          </p>
+          <p class="stat__value">{{ trip.dates }}</p>
+          <p class="stat__note">{{ trip.dates_note }}</p>
+        </div>
+        <div class="stat">
+          <p class="stat__head">
+            <svg class="icon icon--sm" aria-hidden="true"><use href="#i-wallet"></use></svg>
+            Budget target
+          </p>
+          <p class="stat__value">{{ trip.budget }}</p>
+          <p class="stat__note">{{ trip.budget_note }}</p>
+        </div>
+      </div>
+
+      <div class="progress-block">
+        <div class="progress-block__head">
+          <h2 class="progress-block__title">It&rsquo;s coming together.</h2>
+          <span class="progress-block__count">
+            {{ trip.decisions_settled }} / {{ trip.decisions_total }} settled
+          </span>
+        </div>
+        <div class="segments progress-block__segments">
+          {% for filled in trip_progress %}
+            <span class="segments__item{% if filled %} is-done{% endif %}"></span>
+          {% endfor %}
+        </div>
+        <p class="progress-block__note">
+          {{ destination_count }} destination{{ destination_count|pluralize }} and
+          {{ activity_count }} activit{{ activity_count|pluralize:"y,ies" }} are under consideration.
+        </p>
+      </div>
+
+      {% for decision in next_decisions %}
+        <div class="card card--tint next-decision">
+          <div class="next-decision__head">
+            <span class="next-decision__label">{{ decision.label }}</span>
+            <span class="next-decision__due">{{ decision.status }}</span>
+          </div>
+          <svg class="icon icon--xl next-decision__icon" aria-hidden="true">
+            <use href="#i-{{ decision.icon }}"></use>
+          </svg>
+          <h2 class="next-decision__title">{{ decision.title }}</h2>
+          <p class="next-decision__meta">{{ decision.summary }}</p>
+          <a class="btn btn--spread next-decision__cta" href="{{ decision.url }}">
+            {{ decision.cta }}
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+          </a>
+        </div>
+      {% endfor %}
+
+      <div class="agreed">
+        <div class="agreed__head">
+          <h2 class="agreed__title">The agreed plans</h2>
+          <a class="link-quiet" href="{% url 'web:itinerary' trip.slug %}">
+            View itinerary
+            <svg class="icon icon--sm" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg>
+          </a>
+        </div>
+        <p class="agreed__body">
+          Friday arrival at 14:30. First-night dinner at 19:30.
+        </p>
+      </div>
+
+    </aside>
+  </div>
+{% endblock %}

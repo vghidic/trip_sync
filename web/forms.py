@@ -11,6 +11,8 @@ from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.utils import timezone
 
+from trips.models import ActivityProposal, Destination, ProposalStatus
+
 
 class RegisterForm(forms.Form):
     name = forms.CharField(max_length=150)
@@ -110,8 +112,7 @@ class TripBasicsForm(forms.Form):
         },
     )
     description = forms.CharField(required=False, widget=forms.Textarea)
-    # Where the group is going, if the organizer already knows. Left empty,
-    # the group proposes destinations and votes on them later (FR-10, FR-14).
+    # An optional destination proposal from the organizer (FR-10).
     city = forms.CharField(required=False, max_length=100)
     country = forms.CharField(required=False, max_length=100)
 
@@ -217,3 +218,100 @@ class TripInviteForm(forms.Form):
         ).exists():
             raise forms.ValidationError('You’ve already invited them.')
         return email
+
+
+class DestinationProposalForm(forms.ModelForm):
+    class Meta:
+        model = Destination
+        fields = ['city', 'country', 'description']
+        widgets = {
+            'city': forms.TextInput(attrs={'class': 'input', 'maxlength': 100}),
+            'country': forms.TextInput(attrs={'class': 'input', 'maxlength': 100}),
+            'description': forms.Textarea(attrs={'class': 'textarea'}),
+        }
+
+    def __init__(self, *args, trip, proposed_by, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance.trip = trip
+        self.instance.created_by = proposed_by
+
+
+class ActivityProposalForm(forms.ModelForm):
+    start_at = forms.DateTimeField(
+        input_formats=['%Y-%m-%dT%H:%M'],
+        widget=forms.DateTimeInput(
+            format='%Y-%m-%dT%H:%M',
+            attrs={'class': 'input', 'type': 'datetime-local'},
+        ),
+    )
+
+    class Meta:
+        model = ActivityProposal
+        fields = [
+            'destination',
+            'name',
+            'estimated_cost',
+            'duration_minutes',
+            'start_at',
+            'description',
+        ]
+        widgets = {
+            'destination': forms.Select(attrs={'class': 'select'}),
+            'name': forms.TextInput(attrs={'class': 'input', 'maxlength': 200}),
+            'estimated_cost': forms.NumberInput(
+                attrs={'class': 'input', 'min': '0', 'step': '0.01'},
+            ),
+            'duration_minutes': forms.NumberInput(
+                attrs={'class': 'input', 'min': '1', 'step': '1'},
+            ),
+            'description': forms.Textarea(attrs={'class': 'textarea'}),
+        }
+
+    def __init__(self, *args, trip, proposed_by, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.trip = trip
+        self.instance.proposed_by = proposed_by
+        self.fields['destination'].queryset = Destination.objects.filter(
+            trip=trip,
+        ).exclude(status__in=[
+            ProposalStatus.REJECTED,
+            ProposalStatus.REMOVED,
+        ])
+        self.fields['destination'].empty_label = 'Choose a destination'
+        self.fields['start_at'].widget.attrs.update({
+            'min': f'{trip.departure_date.isoformat()}T00:00',
+            'max': f'{trip.return_date.isoformat()}T23:59',
+        })
+
+    def clean_start_at(self):
+        start_at = self.cleaned_data['start_at']
+        activity_date = timezone.localtime(start_at).date()
+        if not self.trip.departure_date <= activity_date <= self.trip.return_date:
+            raise forms.ValidationError(
+                'Choose a date within the trip dates.',
+            )
+        return start_at
+
+
+class DestinationVoteForm(forms.Form):
+    destination = forms.ModelChoiceField(queryset=Destination.objects.none())
+    value = forms.ChoiceField(choices=[('yes', 'Yes'), ('no', 'No')])
+
+    def __init__(self, *args, trip, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['destination'].queryset = Destination.objects.filter(
+            trip=trip,
+            status__in=[ProposalStatus.PROPOSED, ProposalStatus.APPROVED],
+        )
+
+
+class ActivityRatingForm(forms.Form):
+    activity = forms.ModelChoiceField(queryset=ActivityProposal.objects.none())
+    score = forms.IntegerField(min_value=1, max_value=5)
+
+    def __init__(self, *args, trip, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['activity'].queryset = ActivityProposal.objects.filter(
+            destination__trip=trip,
+            status__in=[ProposalStatus.PROPOSED, ProposalStatus.APPROVED],
+        )

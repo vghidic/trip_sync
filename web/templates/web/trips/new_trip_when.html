@@ -1,0 +1,26 @@
+{% extends "web/trips/new_trip_base.html" %}
+
+{% block fields %}
+  <div class="field-pair">
+    <div class="field">
+      <label class="field__label" for="trip-start">Leaving</label>
+      <input class="input{% if form.start.errors %} input--invalid{% endif %}"
+             id="trip-start" name="start" type="date" value="{{ draft.start }}">
+      {% for error in form.start.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+    </div>
+    <div class="field">
+      <label class="field__label" for="trip-end">Coming back</label>
+      <input class="input{% if form.end.errors %} input--invalid{% endif %}"
+             id="trip-end" name="end" type="date" value="{{ draft.end }}">
+      {% for error in form.end.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+    </div>
+  </div>
+
+  {% comment %}
+  The duration (FR-04) is not asked for separately: it follows from the dates.
+  {% endcomment %}
+  <p class="derived">
+    <svg class="icon icon--sm" aria-hidden="true"><use href="#i-calendar"></use></svg>
+    {{ draft.span }}
+  </p>
+{% endblock %}

@@ -100,16 +100,23 @@
     justify-content: center;
     gap: var(--s-2);
     padding: var(--s-3);
-    border: 1px solid var(--c-line-strong);
+    min-height: 44px;
+    border: 2px solid var(--c-primary);
     border-radius: var(--r-md);
     background: var(--c-surface);
-    color: var(--c-ink);
+    color: var(--c-primary);
     font-size: var(--t-sm);
     font-weight: 600;
+    cursor: pointer;
 }
 
 .vote-btn:hover {
-    background: var(--c-sand-soft);
+    background: var(--c-primary-soft);
+}
+
+.vote-btn:focus-visible {
+    outline: 3px solid var(--c-primary-soft);
+    outline-offset: 2px;
 }
 
 .vote-btn.is-chosen {
