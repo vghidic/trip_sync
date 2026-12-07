@@ -11,7 +11,13 @@ from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.utils import timezone
 
-from trips.models import ActivityProposal, Destination, ProposalStatus
+from trips.models import (
+    ActivityProposal,
+    ConstraintKind,
+    Destination,
+    ItineraryConstraint,
+    ProposalStatus,
+)
 
 
 class RegisterForm(forms.Form):
@@ -315,3 +321,119 @@ class ActivityRatingForm(forms.Form):
             destination__trip=trip,
             status__in=[ProposalStatus.PROPOSED, ProposalStatus.APPROVED],
         )
+
+
+# ---- Building the itinerary (FR-20, FR-21, R-11) ---------------------------
+
+DAY_HOUR_CHOICES = [
+    (4, 'Easy'),
+    (6, 'Balanced'),
+    (8, 'Full'),
+    (10, 'Packed'),
+]
+
+
+def pinnable_activities(trip):
+    """The activities the organizer can pin: approved, at the final destination."""
+    if not trip.final_destination_id:
+        return ActivityProposal.objects.none()
+    return ActivityProposal.objects.filter(
+        destination_id=trip.final_destination_id,
+        status=ProposalStatus.APPROVED,
+    ).order_by('start_at', 'pk')
+
+
+def day_hour_choices(trip):
+    """The fixed choices, plus the trip's own value if it was set elsewhere."""
+    choices = list(DAY_HOUR_CHOICES)
+    if trip.day_hours not in dict(choices):
+        choices = sorted(choices + [(trip.day_hours, 'Current')])
+    return choices
+
+
+class ItineraryConstraintsForm(forms.Form):
+    """What the build has to respect: pins, a daily cap and the hours in a day."""
+
+    must_have = forms.ModelMultipleChoiceField(
+        queryset=ActivityProposal.objects.none(),
+        required=False,
+        error_messages={'invalid_choice': 'Pick activities from the list.'},
+    )
+    day_budget = forms.CharField(required=False)
+    day_hours = forms.TypedChoiceField(
+        coerce=int,
+        error_messages={
+            'required': 'Choose how many hours of plans fit in a day.',
+            'invalid_choice': 'Choose one of the listed hours.',
+        },
+    )
+
+    def __init__(self, *args, trip, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.trip = trip
+        self.fields['must_have'].queryset = pinnable_activities(trip)
+        self.fields['day_hours'].choices = [
+            (hours, f'{hours} h') for hours, _ in day_hour_choices(trip)
+        ]
+
+    def clean_day_budget(self):
+        """Blank means no daily cap; '150', '1 500' and '150,50' are accepted."""
+        raw = ''.join(self.cleaned_data['day_budget'].split())
+        if not raw:
+            return None
+        if ',' in raw and '.' not in raw:
+            raw = raw.replace(',', '.')
+        else:
+            raw = raw.replace(',', '')
+        try:
+            amount = Decimal(raw)
+        except InvalidOperation:
+            raise forms.ValidationError('Enter the daily cap as a number, e.g. 150.')
+        if not amount.is_finite() or amount <= 0:
+            raise forms.ValidationError(
+                'The daily cap has to be more than zero. Leave it empty for no cap.'
+            )
+        if amount.as_tuple().exponent < -2:
+            raise forms.ValidationError('Use at most two decimals.')
+        if amount > MAX_BUDGET:
+            raise forms.ValidationError('That daily cap is too large.')
+        return amount
+
+    def save(self, user):
+        """Store the choices as the trip's constraints (the notes stay as they are)."""
+        trip = self.trip
+        trip.day_hours = self.cleaned_data['day_hours']
+        trip.save(update_fields=['day_hours', 'updated_at'])
+
+        pinned = list(self.cleaned_data['must_have'])
+        constraints = trip.itinerary_constraints
+        constraints.filter(kind=ConstraintKind.MUST_INCLUDE).exclude(
+            activity__in=pinned,
+        ).delete()
+        for activity in pinned:
+            ItineraryConstraint.objects.update_or_create(
+                trip=trip,
+                kind=ConstraintKind.MUST_INCLUDE,
+                activity=activity,
+                defaults={'is_active': True},
+                create_defaults={
+                    'created_by': user,
+                    'title': f'Always include {activity.name}'[:200],
+                },
+            )
+
+        day_budget = self.cleaned_data['day_budget']
+        if day_budget is None:
+            constraints.filter(kind=ConstraintKind.DAILY_BUDGET).delete()
+        else:
+            title = f'Spend at most {day_budget} {trip.currency} a day'
+            ItineraryConstraint.objects.update_or_create(
+                trip=trip,
+                kind=ConstraintKind.DAILY_BUDGET,
+                defaults={'amount': day_budget, 'title': title, 'is_active': True},
+                create_defaults={
+                    'amount': day_budget,
+                    'title': title,
+                    'created_by': user,
+                },
+            )

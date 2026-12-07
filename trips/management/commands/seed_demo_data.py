@@ -1,23 +1,24 @@
 import hashlib
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
+from trips.itinerary_builder import build_itinerary
 from trips.models import (
     AccommodationProposal,
     AccommodationVote,
     ActivityProposal,
     ActivityScore,
+    ConstraintKind,
     Destination,
     DestinationVote,
     Expense,
     ExpenseShare,
     Itinerary,
     ItineraryConstraint,
-    ItineraryItem,
     ProposalStatus,
     ReadOnlyShareLink,
     TransferProposal,
@@ -73,10 +74,11 @@ class Command(BaseCommand):
                 'name': 'Lisbon, with the usuals',
                 'description': 'Six friends. Two nights.',
                 'organizer': users['jules'],
-                'departure_date': '2027-06-18',
-                'return_date': '2027-06-20',
+                'departure_date': date(2027, 6, 18),
+                'return_date': date(2027, 6, 20),
                 'budget_per_person': Decimal('450.00'),
                 'currency': 'EUR',
+                'day_hours': 6,
             },
         )
         for user in users.values():
@@ -214,38 +216,25 @@ class Command(BaseCommand):
                     defaults={'score': score},
                 )
 
-        itinerary, _ = Itinerary.objects.get_or_create(
-            destination=destinations['Lisbon'],
-            defaults={
-                'approved_at': self._aware(2027, 6, 10, 12, 0),
-                'approved_by': users['jules'],
-            },
-        )
-        itinerary_items = [
-            ('A wander through Alfama', 10, 0, 0, 'Highest group score at no cost.'),
-            ('A pastel de nata pit stop', 12, 30, 1, 'Fits the remaining budget and time.'),
-            ('Saturday sunset sail', 18, 30, 2, 'Best score of the day.'),
-        ]
-        for name, hour, minute, position, reason in itinerary_items:
-            ItineraryItem.objects.get_or_create(
-                itinerary=itinerary,
-                activity=activities[name],
-                defaults={
-                    'start_at': self._aware(2027, 6, 19, hour, minute),
-                    'duration_minutes': activities[name].duration_minutes,
-                    'position': position,
-                    'reason': reason,
-                },
-            )
-
         ItineraryConstraint.objects.get_or_create(
             trip=trip,
             title='Keep Saturday evening free',
             defaults={
                 'created_by': users['jules'],
+                'kind': ConstraintKind.NOTE,
                 'description': 'Leave the evening open for the agreed sunset sail.',
             },
         )
+
+        # The build reads the final destination and the budget from the trip.
+        trip.save()
+        if not Itinerary.objects.filter(destination=destinations['Lisbon']).exists():
+            # Built by the same algorithm the organizer runs (FR-20). With six
+            # hours a day, the pastel de nata stop is left out.
+            itinerary = build_itinerary(trip)
+            itinerary.approved_at = self._aware(2027, 6, 10, 12, 0)
+            itinerary.approved_by = users['jules']
+            itinerary.save(update_fields=['approved_at', 'approved_by', 'updated_at'])
 
         expenses = [
             ('Casa do Pátio deposit', users['jules'], '444.00', '2027-05-22'),

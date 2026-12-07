@@ -4,8 +4,18 @@ import hashlib
 import secrets
 
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 
-from trips.models import ReadOnlyShareLink, Trip, TripInvitation
+from trips.itinerary_builder import activity_meta, format_day, format_hours
+from trips.models import (
+    ConstraintKind,
+    Itinerary,
+    ReadOnlyShareLink,
+    Trip,
+    TripInvitation,
+)
+
+from .forms import day_hour_choices, pinnable_activities
 
 
 def money(value, currency):
@@ -88,7 +98,29 @@ def user_context(user):
 
 
 def itinerary_context(trip):
-    itinerary = trip.final_destination.itinerary
+    itinerary = (
+        Itinerary.objects.filter(destination_id=trip.final_destination_id).first()
+        if trip.final_destination_id
+        else None
+    )
+    if itinerary is None or not itinerary.items.exists():
+        # Nothing built yet, or a build where no activity fit.
+        return {
+            'eyebrow': trip.final_destination.city if itinerary else 'Itinerary',
+            'title': 'No plans yet.',
+            'lede': 'The itinerary fills in once the organizer builds it.',
+            'days': [],
+            'day_title': '',
+            'day_status': (
+                'Approved' if itinerary and itinerary.approved_at else 'Draft'
+            ),
+            'entries': [],
+            'gap_label': 'Time between plans',
+            'nudge': {
+                'title': 'Final destination',
+                'note': trip.final_destination.city if itinerary else 'Not chosen yet',
+            },
+        }
     entries_by_day = defaultdict(list)
     for item in itinerary.items.select_related('activity'):
         entries_by_day[item.start_at.date()].append({
@@ -198,36 +230,165 @@ def balances_context(trip):
     ]
 
 
-def constraints_context(trip):
-    return [
-        {
-            'title': constraint.title,
-            'description': constraint.description,
-            'active': constraint.is_active,
-        }
-        for constraint in trip.itinerary_constraints.filter(is_active=True)
-    ]
+def _mean_score(activity):
+    scores = [score.score for score in activity.scores.all()]
+    return sum(scores) / len(scores) if scores else None
+
+
+def constraints_context(trip, form):
+    """The constraints page: what can be pinned and the current limits (FR-21)."""
+    constraints = list(trip.itinerary_constraints.filter(is_active=True))
+    pinned = {
+        constraint.activity_id
+        for constraint in constraints
+        if constraint.kind == ConstraintKind.MUST_INCLUDE
+    }
+    if form.is_bound:
+        pinned = {int(value) for value in form.data.getlist('must_have') if value.isdigit()}
+    day_budget = next(
+        (
+            constraint.amount
+            for constraint in constraints
+            if constraint.kind == ConstraintKind.DAILY_BUDGET
+        ),
+        None,
+    )
+    must_have = []
+    for activity in pinnable_activities(trip).prefetch_related('scores'):
+        start = timezone.localtime(activity.start_at)
+        mean = _mean_score(activity)
+        meta = activity_meta(
+            start,
+            activity.duration_minutes,
+            int(activity.estimated_cost * 100),
+            trip.currency,
+        )
+        must_have.append({
+            'id': activity.pk,
+            'name': activity.name,
+            'meta': f'{meta} · score {mean:.1f}' if mean is not None else f'{meta} · not scored',
+            'pinned': activity.pk in pinned,
+        })
+    return {
+        'must_have': must_have,
+        'day_budget': (
+            form.data.get('day_budget', '') if form.is_bound
+            else (f'{day_budget:f}'.removesuffix('.00') if day_budget else '')
+        ),
+        'day_hours': (
+            int(form.data['day_hours'])
+            if form.is_bound and form.data.get('day_hours', '').isdigit()
+            else trip.day_hours
+        ),
+        'hour_choices': [
+            {'value': hours, 'label': f'{hours} h', 'note': note}
+            for hours, note in day_hour_choices(trip)
+        ],
+        'currency': trip.currency,
+        'notes': [
+            {'title': constraint.title, 'description': constraint.description}
+            for constraint in constraints
+            if constraint.kind == ConstraintKind.NOTE
+        ],
+    }
 
 
 def build_context(trip):
+    """The built itinerary with the reason each activity is in or out (FR-22)."""
+    empty = {
+        'eyebrow': 'Itinerary build',
+        'meters': [],
+        'score': None,
+        'included': [],
+        'excluded': [],
+        'status': '',
+        'built': False,
+    }
     if not trip.final_destination_id:
-        return {'days': [], 'items': [], 'status': 'No final destination'}
-    itinerary = getattr(trip.final_destination, 'itinerary', None)
-    if itinerary is None:
-        return {'days': [], 'items': [], 'status': 'Itinerary not built'}
-    items = itinerary.items.select_related('activity')
+        return {
+            **empty,
+            'title': 'No final destination yet.',
+            'lede': 'The build runs once the organizer picks the final destination.',
+        }
+    itinerary = Itinerary.objects.filter(destination_id=trip.final_destination_id).first()
+    if itinerary is None or (
+        itinerary.generated_at is None and not itinerary.items.exists()
+    ):
+        return {
+            **empty,
+            'title': 'Not built yet.',
+            'lede': 'The organizer builds the itinerary from the build constraints.',
+        }
+
+    items = list(
+        itinerary.items.select_related('activity').prefetch_related('activity__scores')
+    )
+    included = []
+    total_score = 0
+    spent = Decimal('0.00')
+    minutes_by_day = defaultdict(int)
+    for item in items:
+        start = timezone.localtime(item.start_at)
+        mean = _mean_score(item.activity)
+        total_score += mean or 0
+        spent += item.activity.estimated_cost
+        minutes_by_day[start.date()] += item.duration_minutes
+        included.append({
+            'time': start.strftime('%H:%M'),
+            'photo': 'default',
+            'name': item.activity.name,
+            'meta': activity_meta(
+                start,
+                item.duration_minutes,
+                int(item.activity.estimated_cost * 100),
+                trip.currency,
+            ),
+            'reason': item.reason,
+            'score': f'{mean:.1f}' if mean is not None else '—',
+        })
+
+    budget = trip.total_budget
+    day_limit = trip.day_hours * 60
+    busiest_day, busiest = max(
+        minutes_by_day.items(), key=lambda pair: pair[1], default=(None, 0),
+    )
+    status = 'Approved' if itinerary.approved_at else 'Draft'
+    built_at = itinerary.generated_at or itinerary.updated_at
     return {
-        'days': sorted({item.start_at.date() for item in items}),
-        'items': [
+        **empty,
+        'eyebrow': (
+            f'{trip.final_destination.city} · {status} · built '
+            f'{short_date(timezone.localtime(built_at))}'
+        ),
+        'title': 'Why each activity is in or out.',
+        'lede': (
+            'The build picks the set with the highest total group score that '
+            'fits the budget and the hours in a day.'
+        ),
+        'meters': [
             {
-                'title': item.activity.name,
-                'start_at': item.start_at,
-                'duration_minutes': item.duration_minutes,
-                'reason': item.reason,
-            }
-            for item in items
+                'label': 'Activity budget',
+                'value': f'{money(spent, trip.currency)} of {money(budget, trip.currency)}',
+                'pct': min(100, int(spent * 100 / budget)) if budget else 0,
+                'note': f'{money(budget - spent, trip.currency)} left',
+            },
+            {
+                'label': 'Busiest day',
+                'value': f'{format_hours(busiest)} of {format_hours(day_limit)}',
+                'pct': min(100, busiest * 100 // day_limit),
+                'note': format_day(busiest_day) if busiest_day else 'No plans yet',
+            },
         ],
-        'status': 'Approved' if itinerary.approved_at else 'Draft',
+        'score': {
+            'label': 'Total group score',
+            'value': f'{total_score:.1f}',
+            'note': f'Sum of the average scores of {len(items)} activit'
+                    f'{"y" if len(items) == 1 else "ies"}',
+        },
+        'included': included,
+        'excluded': [{'photo': 'default', **entry} for entry in itinerary.excluded],
+        'status': status,
+        'built': True,
     }
 
 

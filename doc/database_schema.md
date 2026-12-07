@@ -22,6 +22,7 @@ erDiagram
         date return_date
         decimal budget_per_person
         string currency
+        int day_hours
         int final_destination_id FK
         int final_accommodation_id FK
         int final_transfer_id FK
@@ -138,6 +139,8 @@ erDiagram
         int destination_id FK
         datetime approved_at
         int approved_by_id FK
+        datetime generated_at
+        json excluded
         datetime created_at
         datetime updated_at
     }
@@ -145,6 +148,9 @@ erDiagram
         int id PK
         int trip_id FK
         int created_by_id FK
+        string kind
+        int activity_id FK
+        decimal amount
         string title
         text description
         boolean is_active
@@ -223,6 +229,7 @@ erDiagram
     ACTIVITY_PROPOSAL ||--o{ ITINERARY_ITEM : scheduled
     TRIP ||--o{ ITINERARY_CONSTRAINT : defines
     USER ||--o{ ITINERARY_CONSTRAINT : creates
+    ACTIVITY_PROPOSAL o|--o{ ITINERARY_CONSTRAINT : pinned_by
 
     TRIP ||--o{ EXPENSE : records
     USER ||--o{ EXPENSE : pays
@@ -243,3 +250,12 @@ Constrângerile de unicitate importante sunt: un participant per pereche
 `trip/user`, un vot per pereche propunere/utilizator, un scor per pereche
 activitate/utilizator, un share per pereche cheltuială/utilizator și un singur
 itinerar per destinație.
+
+`Trip.day_hours` este numărul de ore de activități permis într-o zi (R-11).
+`ItineraryConstraint.kind` este `note` (text liber, ignorat de algoritm),
+`must_include` (cu `activity_id`: activitatea intră obligatoriu) sau
+`daily_budget` (cu `amount`: costul maxim al activităților dintr-o zi). Un trip
+are cel mult un `daily_budget` și cel mult un `must_include` per activitate.
+`Itinerary.generated_at` și `Itinerary.excluded` păstrează ultima rulare a
+algoritmului și motivul fiecărei activități lăsate pe dinafară (FR-22).
+Algoritmul este descris în [itinerary_algorithm.md](itinerary_algorithm.md).

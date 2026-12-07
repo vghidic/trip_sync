@@ -16,6 +16,11 @@ set to "list" or "map".
     </a>
   </nav>
 
+  <a class="btn btn--ghost btn--sm" href="{% url 'web:itinerary_build' trip.slug %}">
+    <svg class="icon icon--sm" aria-hidden="true"><use href="#i-info"></use></svg>
+    Why these activities
+  </a>
+
   <a class="btn btn--ghost btn--sm" href="{% url 'web:share_manage' trip.slug %}">
     <svg class="icon icon--sm" aria-hidden="true"><use href="#i-link"></use></svg>
     Share
