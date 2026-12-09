@@ -13,6 +13,7 @@ from trips.models import (
     ActivityScore,
     Destination,
     DestinationVote,
+    ProposalStatus,
     Trip,
     TripParticipant,
 )
@@ -40,6 +41,8 @@ class VoteTests(TestCase):
             city='Lisbon',
             country='Portugal',
             created_by=self.organizer,
+            # Only approved proposals can be voted on (SCRUM-18, SCRUM-19).
+            status=ProposalStatus.APPROVED,
         )
         self.activity = ActivityProposal.objects.create(
             destination=self.destination,
@@ -48,6 +51,7 @@ class VoteTests(TestCase):
             estimated_cost=Decimal('20.00'),
             duration_minutes=90,
             start_at=timezone.now(),
+            status=ProposalStatus.APPROVED,
         )
         self.destination_url = reverse(
             'web:decision',

@@ -34,8 +34,23 @@
   închiderea votării. Membrii văd rezultatele agregate, iar organizatorul vede
   buletinele individuale.
 
+- Aprobare și respingere de propuneri de către organizator (SCRUM-17), pentru
+  toate tipurile. Respingerea cere un motiv, iar propunerea respinsă rămâne
+  vizibilă membrilor cu statusul „Rejected” și motivul.
+- Editarea și ștergerea propriilor propuneri (SCRUM-16) cât timp votarea e
+  deschisă. Editarea e posibilă până la aprobare; o propunere respinsă și
+  editată revine în așteptare. Ștergerea șterge și voturile.
+- Propuneri și vot pentru cazare și transfer: fiecare membru alege o singură
+  opțiune aprobată (`/decisions/stay/`, `/decisions/transfers/`).
+- Câmpul `rejection_reason` pe toate cele patru tipuri de propuneri (migrarea
+  `0005_proposal_rejection_reason`).
+
 ### Changed
 
+- Doar propunerile aprobate pot fi votate (SCRUM-18, SCRUM-19); o activitate
+  are nevoie și ca destinația ei să nu fie respinsă sau ștearsă.
+- Pagina deciziilor arată toate cele patru tipuri de propuneri, inclusiv pe cele
+  respinse, iar închiderea votării acoperă și cazarea și transferul.
 - Toate paginile cer utilizator autentificat (`LoginRequiredMiddleware`), cu
   excepția login, register, invitații și linkuri read-only.
 - Destinația opțională introdusă de organizator la creare rămâne propusă și nu

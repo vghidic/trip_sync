@@ -9,8 +9,8 @@
     <p class="eyebrow">Organizer &middot; {{ proposals.pending|length }} waiting</p>
     <h1 class="page-head__title">What the group suggested.</h1>
     <p class="page-head__lede">
-      This is a read-only review of the proposals saved for this trip.
-      Members can vote from the destination and activity decision pages.
+      Approve the options that are realistic. Only approved proposals can be
+      voted on; a rejected one stays visible to everyone with your reason.
     </p>
   </div>
 
@@ -27,12 +27,38 @@
               </p>
               <h2 class="proposal__title">{{ item.name }}</h2>
               <p class="proposal__meta">{{ item.meta }}</p>
-              <p class="proposal__blurb">{{ item.blurb }}</p>
+              {% if item.blurb %}<p class="proposal__blurb">{{ item.blurb }}</p>{% endif %}
+
+              {% if not voting_closed %}
+                <form class="review-form" method="post"
+                      action="{% url 'web:proposal_review' trip.slug item.kind_slug item.pk %}">
+                  {% csrf_token %}
+                  <label class="field__label" for="reason-{{ item.kind_slug }}-{{ item.pk }}">
+                    Reason
+                    <span class="field__optional">Needed to reject</span>
+                  </label>
+                  <input class="input" id="reason-{{ item.kind_slug }}-{{ item.pk }}"
+                         name="reason" type="text" maxlength="500"
+                         placeholder="e.g. Over budget for the group">
+                  <div class="review-form__actions">
+                    <button class="btn btn--sm" type="submit" name="decision" value="approve">
+                      <svg class="icon icon--sm" aria-hidden="true"><use href="#i-check"></use></svg>
+                      Approve
+                    </button>
+                    <button class="btn btn--ghost btn--sm" type="submit" name="decision" value="reject">
+                      <svg class="icon icon--sm" aria-hidden="true"><use href="#i-x"></use></svg>
+                      Reject
+                    </button>
+                  </div>
+                </form>
+              {% endif %}
             </div>
             <div class="proposal__actions">
               <span class="badge">Awaiting review</span>
             </div>
           </article>
+        {% empty %}
+          <p class="field__hint">Nothing is waiting for review.</p>
         {% endfor %}
       </div>
 
@@ -43,15 +69,17 @@
         {% for item in proposals.decided %}
           <div class="verdict-row">
             <span class="badge badge--{% if item.state == 'approved' %}ok{% else %}warn{% endif %}">
-              {{ item.state|capfirst }}
+              {{ item.note }}
             </span>
             <span class="verdict-row__body">
               <span class="verdict-row__name">{{ item.name }}</span>
               <span class="verdict-row__note">
-                {{ item.kind }} &middot; {{ item.by }} &middot; {{ item.note }}
+                {{ item.kind }} &middot; {{ item.by }}{% if item.reason %} &middot; {{ item.reason }}{% endif %}
               </span>
             </span>
           </div>
+        {% empty %}
+          <p class="field__hint">No proposal has been approved or rejected yet.</p>
         {% endfor %}
       </div></div>
 
@@ -61,19 +89,20 @@
       <div class="organizer-note">
         <svg class="icon icon--sm icon--muted icon--lead" aria-hidden="true"><use href="#i-info"></use></svg>
         <div>
-          <p class="organizer-note__title">This list is read-only.</p>
-          <p class="organizer-note__body">
-            Proposal approval isn't available yet. Voting is managed from the
-            destination and activity decision pages.
-          </p>
+          {% if voting_closed %}
+            <p class="organizer-note__title">Voting is closed.</p>
+            <p class="organizer-note__body">
+              Proposals can no longer be approved or rejected.
+            </p>
+          {% else %}
+            <p class="organizer-note__title">Your call is final.</p>
+            <p class="organizer-note__body">
+              Once you approve or reject a proposal it moves to &ldquo;Already
+              decided&rdquo;. Its author can still fix a rejected one and send it
+              back to you.
+            </p>
+          {% endif %}
         </div>
-      </div>
-
-      <div class="rail-note">
-        <h2 class="rail-note__title">Proposals stay attached to their trip.</h2>
-        <p class="rail-note__body">
-          Each entry includes its destination, proposer and current status.
-        </p>
       </div>
     </aside>
   </div>

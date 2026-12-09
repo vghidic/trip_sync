@@ -1,0 +1,87 @@
+{% extends "web/layouts/base.html" %}
+
+{% comment %}
+Voting on stays and transfers: each member backs exactly one approved option.
+{% endcomment %}
+
+{% block title %}{{ decision.title }} &middot; {{ trip.destination }}{% endblock %}
+
+{% block content %}
+  {% include "web/partials/trip_header.html" %}
+
+  <div class="page-head">
+    <p class="eyebrow">{{ decision.index }}</p>
+    <h1 class="page-head__title">{{ decision.title }}</h1>
+    <p class="page-head__lede">{{ decision.lede }}</p>
+  </div>
+
+  <div class="decision__meta-row">
+    <span>{{ decision.note }}</span>
+    <span class="decision__count decision__count--emphasis">
+      <span class="decision__count-value">{{ decision.options|length }}</span>
+      <span>{{ kind.plural }} to vote on</span>
+    </span>
+  </div>
+
+  {% if not voting_closed %}
+    <div class="decision__meta-row">
+      <span>Got an idea of your own?</span>
+      <a class="btn btn--ghost btn--sm" href="{% url 'web:propose' trip.slug kind.slug %}">
+        <svg class="icon icon--sm" aria-hidden="true"><use href="#i-plus"></use></svg>
+        {{ decision.propose_label }}
+      </a>
+    </div>
+  {% endif %}
+
+  <div class="split">
+    <div>
+      <div class="decision__options">
+        {% for option in decision.options %}
+          <article class="option{% if option.is_mine %} is-selected{% endif %}">
+            <div class="option__body">
+              {% if option.is_final %}
+                <p class="eyebrow">Chosen for the trip</p>
+              {% endif %}
+              <h2 class="option__title option__title--display">{{ option.name }}</h2>
+              {% if option.meta %}<p class="option__meta">{{ option.meta }}</p>{% endif %}
+              {% if option.blurb %}<p class="option__blurb">{{ option.blurb }}</p>{% endif %}
+              <p class="option__votes">{{ option.votes }} vote{{ option.votes|pluralize }}</p>
+              {% if organizer_view %}
+                <p class="option__voters">
+                  Voted by:
+                  {% for name in option.ballots %}
+                    {{ name }}{% if not forloop.last %} · {% endif %}
+                  {% empty %}
+                    no one yet.
+                  {% endfor %}
+                </p>
+              {% endif %}
+            </div>
+            <div class="option__actions">
+              {% if voting_closed %}
+                <span class="badge">Voting closed</span>
+              {% else %}
+                <form method="post" action="">
+                  {% csrf_token %}
+                  <input type="hidden" name="option" value="{{ option.id }}">
+                  <button class="vote-btn{% if option.is_mine %} is-chosen{% endif %}" type="submit">
+                    <svg class="icon icon--sm" aria-hidden="true"><use href="#i-check"></use></svg>
+                    {% if option.is_mine %}Your pick{% else %}Pick this{% endif %}
+                  </button>
+                </form>
+              {% endif %}
+            </div>
+          </article>
+        {% empty %}
+          <p class="field__hint">
+            No {{ kind.plural }} are open for voting yet. Only approved proposals appear here.
+          </p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <aside class="split__rail">
+      {% include "web/partials/decision_rail.html" %}
+    </aside>
+  </div>
+{% endblock %}

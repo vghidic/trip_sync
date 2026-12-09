@@ -15,9 +15,14 @@ from .decisions import (
     decision,
     decisions,
     itinerary_build,
+    styleguide,
+)
+from .proposals import (
+    proposal_delete,
+    proposal_edit,
+    proposal_review,
     proposals,
     propose,
-    styleguide,
 )
 from .expenses import balances, expense_new, itinerary_map, money
 from .trips import itinerary, new_trip, trip_overview, trips
@@ -35,6 +40,9 @@ __all__ = [
     'decisions',
     'propose',
     'proposals',
+    'proposal_edit',
+    'proposal_delete',
+    'proposal_review',
     'close_vote',
     'constraints',
     'itinerary_build',
