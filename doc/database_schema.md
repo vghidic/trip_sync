@@ -55,6 +55,7 @@ erDiagram
         text description
         string address
         string status
+        text rejection_reason
         int created_by_id FK
         decimal latitude
         decimal longitude
@@ -76,6 +77,7 @@ erDiagram
         string name
         text description
         string status
+        text rejection_reason
         decimal estimated_cost
         int duration_minutes
         datetime start_at
@@ -101,6 +103,7 @@ erDiagram
         string address
         decimal estimated_cost
         string status
+        text rejection_reason
         datetime created_at
         datetime updated_at
     }
@@ -122,6 +125,7 @@ erDiagram
         decimal estimated_cost
         int duration_minutes
         string status
+        text rejection_reason
         datetime created_at
         datetime updated_at
     }

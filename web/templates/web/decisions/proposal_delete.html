@@ -1,0 +1,57 @@
+{% extends "web/layouts/base.html" %}
+
+{% block title %}Delete {{ proposal_title }} &middot; {{ trip.destination }}{% endblock %}
+
+{% block content %}
+  <div class="crumbs">
+    <div class="crumbs__trail">
+      <a class="crumbs__back" href="{% url 'web:decisions' trip.slug %}"
+         aria-label="Back to decisions">
+        <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
+      </a>
+      <a class="crumbs__link" href="{% url 'web:decisions' trip.slug %}">Decisions</a>
+      <span class="crumbs__sep" aria-hidden="true">/</span>
+      <span class="crumbs__current">Delete {{ kind.label|lower }}</span>
+    </div>
+  </div>
+
+  <div class="new-trip__head">
+    <p class="eyebrow">Your proposal</p>
+    <h1 class="new-trip__title">Delete &ldquo;{{ proposal_title }}&rdquo;?</h1>
+    {% if proposal_meta %}<p class="new-trip__lede">{{ proposal_meta }}</p>{% endif %}
+  </div>
+
+  <div class="card new-trip__form">
+    <div class="banner" role="alert">
+      <svg class="icon banner__icon" aria-hidden="true"><use href="#i-info"></use></svg>
+      <div class="banner__body">
+        <p class="banner__title">This can&rsquo;t be undone.</p>
+        <p class="banner__note">
+          {% if vote_count %}
+            Its {{ vote_count }} vote{{ vote_count|pluralize }} will be deleted too.
+          {% else %}
+            No one has voted on it yet.
+          {% endif %}
+          {% if own_activities %}
+            Your {{ own_activities }} activit{{ own_activities|pluralize:"y,ies" }}
+            at this destination will be deleted with it.
+          {% endif %}
+        </p>
+      </div>
+    </div>
+
+    <form method="post" action="">
+      {% csrf_token %}
+      <div class="step-actions">
+        <a class="step-actions__back" href="{% url 'web:decisions' trip.slug %}">
+          <svg class="icon icon--sm" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
+          Keep it
+        </a>
+        <button class="btn" type="submit">
+          <svg class="icon icon--sm" aria-hidden="true"><use href="#i-x"></use></svg>
+          Delete proposal
+        </button>
+      </div>
+    </form>
+  </div>
+{% endblock %}
