@@ -59,17 +59,39 @@ contul (sau autentifică) și adaugă utilizatorul în trip dacă invitația e a
 
 Organizatorul poate introduce o destinație inițială la crearea excursiei, dar
 aceasta rămâne o propunere și nu devine automat destinația finală. Membrii pot
-propune destinații și activități; activitățile pot aparține oricărei destinații
-eligibile, iar data și ora lor trebuie să fie în perioada excursiei.
+propune destinații, activități, cazări și transferuri; activitățile pot aparține
+oricărei destinații eligibile, iar data și ora lor trebuie să fie în perioada
+excursiei.
 
-Destinațiile se votează cu „da” sau „nu”, iar activitățile se notează de la 1 la
-5. Fiecare membru are un singur vot curent per propunere și îl poate schimba
-până când organizatorul închide votarea pentru excursie. Membrii văd rezultatele
-agregate; organizatorul poate vedea toate buletinele individuale.
+Fluxul unei propuneri:
 
-Pagina organizatorului cu propuneri este momentan doar pentru revizuire:
-aprobarea/respingerea propunerilor, editarea și ștergerea lor, precum și
-algoritmul de alegere a destinației finale nu sunt încă implementate.
+1. **Propusă** – un membru o adaugă; apare pe pagina deciziilor ca
+   „Awaiting review”.
+2. **Aprobată sau respinsă** – doar organizatorul decide, din
+   `/trips/<slug>/decisions/proposals/`. Respingerea cere un motiv; propunerea
+   respinsă rămâne vizibilă tuturor, cu motivul.
+3. **Votată** – doar propunerile aprobate pot fi votate. Destinațiile se votează
+   cu „da” sau „nu”, activitățile se notează de la 1 la 5, iar pentru cazare și
+   transfer fiecare membru alege o singură opțiune (dacă alege alta, votul se
+   mută). Votul poate fi schimbat până la închiderea votării. Membrii văd
+   rezultatele agregate; organizatorul vede toate buletinele individuale.
+4. **Selectată sau exclusă** – organizatorul construiește itinerarul din
+   `/trips/<slug>/decisions/constraints/`. Intră în calcul doar activitățile
+   aprobate și notate ale destinației finale; `/trips/<slug>/itinerary/build/`
+   arată fiecărui membru de ce a intrat sau a rămas pe dinafară fiecare
+   activitate (inclusiv motivul respingerii). Algoritmul este descris în
+   [doc/itinerary_algorithm.md](doc/itinerary_algorithm.md).
+
+Autorul își poate **edita** propunerea cât timp nu e aprobată și votarea e
+deschisă; o propunere respinsă și apoi editată se întoarce la organizator. Își
+poate **șterge** propunerea cât timp votarea e deschisă: voturile ei se șterg și
+ele, iar propunerea primește statusul `removed` și nu mai apare nicăieri. O
+destinație nu poate fi ștearsă dacă alți membri au propus activități la ea sau
+dacă a fost aleasă ca destinație finală; activitățile proprii ale autorului se
+șterg împreună cu ea. O activitate care e deja în itinerar nu poate fi ștearsă.
+
+După închiderea votării nu se mai pot adăuga, edita, șterge sau revizui
+propuneri. Algoritmul de alegere a variantelor finale nu este încă implementat.
 
 ### Teste
 
@@ -106,12 +128,18 @@ Rute:
 | `/trips/lisbon/decisions/`                     | Lista deciziilor, in ordine |
 | `/trips/lisbon/decisions/propose/activity/`    | Propunere activitate        |
 | `/trips/lisbon/decisions/propose/destination/` | Propunere destinatie        |
-| `/trips/lisbon/decisions/proposals/`           | Revizuire propuneri (organizator, read-only) |
-| `/trips/lisbon/decisions/activities/close/`    | Închidere votare pentru destinații și activități |
+| `/trips/lisbon/decisions/propose/accommodation/` | Propunere cazare          |
+| `/trips/lisbon/decisions/propose/transfer/`    | Propunere transfer          |
+| `/trips/lisbon/decisions/proposals/`           | Aprobare / respingere propuneri (organizator) |
+| `/trips/lisbon/decisions/proposals/<tip>/<id>/edit/`   | Editare propunere proprie |
+| `/trips/lisbon/decisions/proposals/<tip>/<id>/delete/` | Ștergere propunere proprie |
+| `/trips/lisbon/decisions/activities/close/`    | Închidere votare (toate tipurile) |
 | `/trips/lisbon/decisions/constraints/`         | Constrangeri inainte de generare |
 | `/trips/lisbon/itinerary/build/`               | Itinerar generat, cu motive      |
 | `/trips/lisbon/decisions/destination/`         | Vot destinatie (da/nu)      |
 | `/trips/lisbon/decisions/activities/`          | Scoruri activitati (1-5)    |
+| `/trips/lisbon/decisions/stay/`                | Vot cazare (o singură alegere) |
+| `/trips/lisbon/decisions/transfers/`           | Vot transfer (o singură alegere) |
 | `/trips/lisbon/itinerary/`                     | Itinerar pe zile            |
 | `/trips/lisbon/itinerary/map/`                 | Harta zilei: cazare, opriri, traseu |
 | `/trips/lisbon/itinerary/share/`               | Link read-only: creare / revocare |

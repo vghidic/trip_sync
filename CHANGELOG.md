@@ -40,15 +40,36 @@
   + rucsac pe buget); descrierea e în `doc/itinerary_algorithm.md`.
 - Pagina de constrângeri a organizatorului salvează pinii, plafonul zilnic și
   orele pe zi, apoi rulează build-ul. Dacă pinii nu încap, mesajul spune de ce.
+  Se pot fixa doar activitățile care se pot vota (aprobate) la destinația
+  finală. Cât timp votarea e deschisă, pagina spune că scorurile se mai pot
+  schimba.
 - Pagina de build arată, pentru fiecare activitate, motivul includerii sau
-  excluderii. Organizatorul aprobă itinerarul de acolo (FR-25). Pagina de
-  itinerar are linkul „Why these activities”.
+  excluderii, inclusiv activitățile încă în review și pe cele respinse, cu
+  motivul dat de organizator. Organizatorul aprobă itinerarul de acolo (FR-25).
+  Pagina de itinerar are linkul „Why these activities”.
 - Migrarea `0005_itinerary_builder`: `Trip.day_hours`, câmpurile `kind`,
   `activity` și `amount` pe `ItineraryConstraint`, plus `generated_at` și
-  `excluded` pe `Itinerary`.
+  `excluded` pe `Itinerary`. Migrarea `0006_merge_20261211_1845` o unește cu
+  `0005_proposal_rejection_reason`.
+- Aprobare și respingere de propuneri de către organizator (SCRUM-17), pentru
+  toate tipurile. Respingerea cere un motiv, iar propunerea respinsă rămâne
+  vizibilă membrilor cu statusul „Rejected” și motivul.
+- Editarea și ștergerea propriilor propuneri (SCRUM-16) cât timp votarea e
+  deschisă. Editarea e posibilă până la aprobare; o propunere respinsă și
+  editată revine în așteptare. Ștergerea șterge și voturile.
+- Propuneri și vot pentru cazare și transfer: fiecare membru alege o singură
+  opțiune aprobată (`/decisions/stay/`, `/decisions/transfers/`).
+- Câmpul `rejection_reason` pe toate cele patru tipuri de propuneri (migrarea
+  `0005_proposal_rejection_reason`).
 
 ### Changed
 
+- Doar propunerile aprobate pot fi votate (SCRUM-18, SCRUM-19); o activitate
+  are nevoie și ca destinația ei să nu fie respinsă sau ștearsă.
+- Pagina deciziilor arată toate cele patru tipuri de propuneri, inclusiv pe cele
+  respinse, iar închiderea votării acoperă și cazarea și transferul.
+- O activitate care e în itinerarul construit nu mai poate fi ștearsă de
+  autorul ei, la fel ca o propunere aleasă ca variantă finală.
 - Toate paginile cer utilizator autentificat (`LoginRequiredMiddleware`), cu
   excepția login, register, invitații și linkuri read-only.
 - Destinația opțională introdusă de organizator la creare rămâne propusă și nu

@@ -432,9 +432,16 @@ def plan_itinerary(trip):
 
     candidates = []
     left_out = []   # (start, entry) for activities that never reach the search
+    # Only approved activities can be scored, so only they can be chosen. The
+    # pending and rejected ones are still listed, so the group sees why they
+    # are out; deleted ones (REMOVED) are gone for everyone.
     activities = (
         destination.activity_proposals
-        .filter(status__in=[ProposalStatus.PROPOSED, ProposalStatus.APPROVED])
+        .filter(status__in=[
+            ProposalStatus.PROPOSED,
+            ProposalStatus.APPROVED,
+            ProposalStatus.REJECTED,
+        ])
         .prefetch_related('scores')
         .order_by('start_at', 'pk')
     )
@@ -443,8 +450,13 @@ def plan_itinerary(trip):
         scores = [score.score for score in activity.scores.all()]
         cost = _cents(activity.estimated_cost)
         reason = None
-        if activity.status != ProposalStatus.APPROVED:
-            reason = 'Still waiting for the organizer’s approval.'
+        if activity.status == ProposalStatus.REJECTED:
+            reason = (
+                f'Rejected by the organizer: “{activity.rejection_reason}”'
+                if activity.rejection_reason else 'Rejected by the organizer.'
+            )
+        elif activity.status == ProposalStatus.PROPOSED:
+            reason = 'Awaiting the organizer’s review, so it could not be scored yet.'
         elif not trip.departure_date <= start.date() <= trip.return_date:
             reason = 'Falls outside the trip dates.'
         elif not scores and activity.pk not in pinned:

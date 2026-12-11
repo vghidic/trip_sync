@@ -43,6 +43,46 @@
     gap: var(--s-2);
 }
 
+/* Rejected, but still shown to the group with the organizer's reason. */
+.proposal--rejected {
+    background: var(--c-sand-soft);
+    box-shadow: none;
+}
+
+.proposal__reason {
+    margin-top: var(--s-3);
+    padding: var(--s-2) var(--s-3);
+    background: var(--c-warn-bg);
+    border-radius: var(--r-md);
+    color: var(--c-warn-fg);
+    font-size: var(--t-sm);
+}
+
+/* The author's own controls: edit, delete. */
+.proposal__links {
+    display: flex;
+    gap: var(--s-4);
+    margin-top: var(--s-3);
+    font-size: var(--t-sm);
+}
+
+/* The organizer's approve / reject form under a pending proposal. */
+.review-form {
+    margin-top: var(--s-4);
+    padding-top: var(--s-4);
+    border-top: var(--border);
+}
+
+.review-form__actions {
+    display: flex;
+    gap: var(--s-2);
+    margin-top: var(--s-3);
+}
+
+.section__propose {
+    align-self: flex-start;
+}
+
 /* Already approved or rejected: quieter, one line each. */
 .verdict-row {
     display: flex;

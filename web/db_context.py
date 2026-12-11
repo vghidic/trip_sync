@@ -285,6 +285,7 @@ def constraints_context(trip, form):
             for hours, note in day_hour_choices(trip)
         ],
         'currency': trip.currency,
+        'voting_open': trip.voting_closed_at is None,
         'notes': [
             {'title': constraint.title, 'description': constraint.description}
             for constraint in constraints
@@ -364,6 +365,11 @@ def build_context(trip):
         'lede': (
             'The build picks the set with the highest total group score that '
             'fits the budget and the hours in a day.'
+            + (
+                ' Voting is still open, so scores can change: build again '
+                'once voting is closed.'
+                if trip.voting_closed_at is None else ''
+            )
         ),
         'meters': [
             {

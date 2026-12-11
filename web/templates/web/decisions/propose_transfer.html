@@ -1,0 +1,71 @@
+{% extends "web/decisions/propose_base.html" %}
+
+{% block fields %}
+  <div class="field">
+    <label class="field__label" for="transfer-name">How</label>
+    <input class="input{% if form.name.errors %} input--invalid{% endif %}"
+           id="transfer-name" name="name" type="text" maxlength="200"
+           value="{{ form.name.value|default_if_none:'' }}"
+           placeholder="One shared van" autocomplete="off">
+    {% for error in form.name.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+  </div>
+
+  <div class="field">
+    <label class="field__label" for="transfer-route">
+      Route
+      <span class="field__optional">Optional</span>
+    </label>
+    <input class="input{% if form.route.errors %} input--invalid{% endif %}"
+           id="transfer-route" name="route" type="text" maxlength="255"
+           value="{{ form.route.value|default_if_none:'' }}"
+           placeholder="Airport to the stay" autocomplete="off">
+    {% for error in form.route.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+  </div>
+
+  <div class="field-pair">
+    <div class="field">
+      <label class="field__label" for="transfer-cost">Estimated total cost</label>
+      <div class="input-group">
+        <span class="input-group__affix">{{ trip.currency }}</span>
+        <input class="input{% if form.estimated_cost.errors %} input--invalid{% endif %}"
+               id="transfer-cost" name="estimated_cost" type="number" min="0" step="0.01"
+               value="{{ form.estimated_cost.value|default_if_none:'' }}"
+               placeholder="60">
+      </div>
+      {% for error in form.estimated_cost.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+    </div>
+    <div class="field">
+      <label class="field__label" for="transfer-duration">
+        Duration (minutes)
+        <span class="field__optional">Optional</span>
+      </label>
+      <input class="input{% if form.duration_minutes.errors %} input--invalid{% endif %}"
+             id="transfer-duration" name="duration_minutes" type="number" min="1" step="1"
+             value="{{ form.duration_minutes.value|default_if_none:'' }}"
+             placeholder="45">
+      {% for error in form.duration_minutes.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+    </div>
+  </div>
+
+  <div class="field">
+    <label class="field__label" for="transfer-blurb">
+      Why this one
+      <span class="field__optional">Optional</span>
+    </label>
+    <textarea class="textarea{% if form.description.errors %} input--invalid{% endif %}"
+              id="transfer-blurb" name="description"
+              placeholder="Door to door, room for all the bags.">{{ form.description.value|default_if_none:'' }}</textarea>
+    {% for error in form.description.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+  </div>
+
+  <div class="banner flow-lg">
+    <svg class="icon banner__icon" aria-hidden="true"><use href="#i-train"></use></svg>
+    <div class="banner__body">
+      <p class="banner__title">Everyone backs one transfer.</p>
+      <p class="banner__note">
+        Once approved, each member picks the transfer they prefer. Picking
+        another moves their vote.
+      </p>
+    </div>
+  </div>
+{% endblock %}

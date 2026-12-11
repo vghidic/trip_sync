@@ -12,12 +12,16 @@ from django.contrib.auth.password_validation import validate_password
 from django.utils import timezone
 
 from trips.models import (
+    AccommodationProposal,
     ActivityProposal,
     ConstraintKind,
     Destination,
     ItineraryConstraint,
     ProposalStatus,
+    TransferProposal,
 )
+
+from .proposal_kinds import KINDS, votable
 
 
 class RegisterForm(forms.Form):
@@ -299,16 +303,57 @@ class ActivityProposalForm(forms.ModelForm):
         return start_at
 
 
+class AccommodationProposalForm(forms.ModelForm):
+    class Meta:
+        model = AccommodationProposal
+        fields = ['name', 'address', 'estimated_cost', 'description']
+
+    def __init__(self, *args, trip, proposed_by, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance.trip = trip
+        self.instance.proposed_by = proposed_by
+
+
+class TransferProposalForm(forms.ModelForm):
+    class Meta:
+        model = TransferProposal
+        fields = ['name', 'route', 'estimated_cost', 'duration_minutes', 'description']
+
+    def __init__(self, *args, trip, proposed_by, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance.trip = trip
+        self.instance.proposed_by = proposed_by
+
+
+PROPOSAL_FORMS = {
+    'destination': DestinationProposalForm,
+    'activity': ActivityProposalForm,
+    'accommodation': AccommodationProposalForm,
+    'transfer': TransferProposalForm,
+}
+
+
+class ProposalReviewForm(forms.Form):
+    """The organizer's verdict on a proposal (SCRUM-17)."""
+
+    decision = forms.ChoiceField(choices=[('approve', 'Approve'), ('reject', 'Reject')])
+    reason = forms.CharField(required=False, max_length=500)
+
+    def clean(self):
+        cleaned = super().clean()
+        cleaned['reason'] = (cleaned.get('reason') or '').strip()
+        if cleaned.get('decision') == 'reject' and not cleaned['reason']:
+            self.add_error('reason', 'Say why it’s rejected, so the group knows.')
+        return cleaned
+
+
 class DestinationVoteForm(forms.Form):
     destination = forms.ModelChoiceField(queryset=Destination.objects.none())
     value = forms.ChoiceField(choices=[('yes', 'Yes'), ('no', 'No')])
 
     def __init__(self, *args, trip, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['destination'].queryset = Destination.objects.filter(
-            trip=trip,
-            status__in=[ProposalStatus.PROPOSED, ProposalStatus.APPROVED],
-        )
+        self.fields['destination'].queryset = votable(KINDS['destination'], trip)
 
 
 class ActivityRatingForm(forms.Form):
@@ -317,10 +362,17 @@ class ActivityRatingForm(forms.Form):
 
     def __init__(self, *args, trip, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['activity'].queryset = ActivityProposal.objects.filter(
-            destination__trip=trip,
-            status__in=[ProposalStatus.PROPOSED, ProposalStatus.APPROVED],
-        )
+        self.fields['activity'].queryset = votable(KINDS['activity'], trip)
+
+
+class PickOneVoteForm(forms.Form):
+    """A stay or a transfer: each member backs exactly one option."""
+
+    option = forms.ModelChoiceField(queryset=Destination.objects.none())
+
+    def __init__(self, *args, trip, kind, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['option'].queryset = votable(kind, trip)
 
 
 # ---- Building the itinerary (FR-20, FR-21, R-11) ---------------------------
@@ -334,12 +386,11 @@ DAY_HOUR_CHOICES = [
 
 
 def pinnable_activities(trip):
-    """The activities the organizer can pin: approved, at the final destination."""
+    """What the organizer can pin: the votable activities at the final destination."""
     if not trip.final_destination_id:
         return ActivityProposal.objects.none()
-    return ActivityProposal.objects.filter(
+    return votable(KINDS['activity'], trip).filter(
         destination_id=trip.final_destination_id,
-        status=ProposalStatus.APPROVED,
     ).order_by('start_at', 'pk')
 
 

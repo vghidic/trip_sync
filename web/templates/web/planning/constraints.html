@@ -107,6 +107,19 @@
           </p>
         </div>
       </div>
+      {% if constraints.voting_open %}
+        <div class="organizer-note">
+          <svg class="icon icon--sm icon--muted icon--lead" aria-hidden="true"><use href="#i-info"></use></svg>
+          <div>
+            <p class="organizer-note__title">Voting is still open.</p>
+            <p class="organizer-note__body">
+              Only approved activities with at least one score are weighed, and
+              scores can still change. You can build a draft now and build again
+              once voting is closed.
+            </p>
+          </div>
+        </div>
+      {% endif %}
       {% for note in constraints.notes %}
         <div class="organizer-note">
           <svg class="icon icon--sm icon--muted icon--lead" aria-hidden="true"><use href="#i-info"></use></svg>

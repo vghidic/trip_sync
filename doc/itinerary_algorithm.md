@@ -24,9 +24,16 @@ La egalitate de scor câștigă varianta mai ieftină.
 
 ## Pașii
 
-1. **Candidați.** Se iau activitățile destinației finale. Rămân pe dinafară,
-   cu motiv: cele neaprobate, cele din afara perioadei excursiei și cele fără
-   niciun scor (R-12). O activitate fixată intră chiar și fără scor.
+1. **Candidați.** Se iau activitățile destinației finale. Doar activitățile
+   aprobate pot fi notate (SCRUM-18, SCRUM-19), deci doar ele pot fi alese.
+   Rămân pe dinafară, cu motiv:
+   - cele încă în review („Awaiting the organizer’s review”);
+   - cele respinse, cu motivul dat de organizator;
+   - cele din afara perioadei excursiei;
+   - cele aprobate, dar fără niciun scor (R-12).
+
+   Activitățile șterse (`removed`) nu apar deloc. O activitate fixată intră
+   chiar și fără scor, iar fixate pot fi doar activitățile care se pot vota.
 2. **Verificarea pinilor.** Dacă două activități fixate se suprapun, sau dacă
    pinii depășesc orele unei zile, plafonul zilnic sau bugetul, build-ul se
    oprește. Organizatorul primește un mesaj care spune ce pin trebuie scos.
@@ -67,7 +74,12 @@ La egalitate de scor câștigă varianta mai ieftină.
    - motivele excluderilor se salvează în `Itinerary.excluded`;
    - itinerarul redevine *Draft* (aprobarea anterioară se anulează).
 
-   Organizatorul îl aprobă apoi din pagina de build (FR-25).
+   Organizatorul îl aprobă apoi din pagina de build (FR-25). O activitate
+   care e în itinerar nu mai poate fi ștearsă de autorul ei.
+
+Algoritmul poate rula și cât timp votarea e deschisă; paginile spun atunci că
+scorurile se mai pot schimba și că build-ul trebuie refăcut după închiderea
+votării.
 
 ## Exactitate și cost
 

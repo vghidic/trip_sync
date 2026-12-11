@@ -250,14 +250,14 @@ class BuildTests(TestCase):
         self.client.force_login(self.organizer)
 
     def activity(self, name, hour, minutes, cost, scores, *, day=1,
-                 status=ProposalStatus.APPROVED):
+                 status=ProposalStatus.APPROVED, rejection_reason=''):
         start = timezone.make_aware(
             datetime.combine(self.departure + timedelta(days=day), time(hour))
         )
         activity = ActivityProposal.objects.create(
             destination=self.destination, proposed_by=self.organizer, name=name,
             estimated_cost=Decimal(cost), duration_minutes=minutes, start_at=start,
-            status=status,
+            status=status, rejection_reason=rejection_reason,
         )
         for user, score in zip([self.organizer, self.friend], scores):
             ActivityScore.objects.create(activity=activity, user=user, score=score)
@@ -268,9 +268,14 @@ class BuildTests(TestCase):
         walk = self.activity('Walk', 10, 120, '0', [4, 4])
         museum = self.activity('Museum', 18, 60, '20', [3, 4])
         self.activity('Unscored', 12, 60, '0', [])
-        self.activity('Pending', 14, 60, '0', [5], status=ProposalStatus.PROPOSED)
+        # Only approved activities can be scored, so these two have no scores.
+        self.activity('Pending', 14, 60, '0', [], status=ProposalStatus.PROPOSED)
+        self.activity(
+            'Rejected', 16, 60, '0', [], status=ProposalStatus.REJECTED,
+            rejection_reason='Closed that weekend',
+        )
         self.activity('Before the trip', 10, 60, '0', [5], day=-3)
-        self.activity('Rejected', 16, 60, '0', [5], status=ProposalStatus.REJECTED)
+        self.activity('Deleted', 15, 60, '0', [], status=ProposalStatus.REMOVED)
 
         itinerary = build_itinerary(self.trip)
 
@@ -280,11 +285,15 @@ class BuildTests(TestCase):
         self.assertIn('Group score 4.0 from 2 votes', items[0].reason)
         reasons = {entry['name']: entry['reason'] for entry in itinerary.excluded}
         self.assertEqual(
-            set(reasons), {'Museum', 'Unscored', 'Pending', 'Before the trip'},
+            set(reasons),
+            {'Museum', 'Unscored', 'Pending', 'Rejected', 'Before the trip'},
         )
         self.assertIn('Overlaps “Sail”', reasons['Museum'])
         self.assertIn('Nobody has scored it yet', reasons['Unscored'])
-        self.assertIn('approval', reasons['Pending'])
+        self.assertIn('Awaiting the organizer’s review', reasons['Pending'])
+        self.assertEqual(
+            reasons['Rejected'], 'Rejected by the organizer: “Closed that weekend”',
+        )
         self.assertIn('outside the trip dates', reasons['Before the trip'])
         self.assertIsNotNone(itinerary.generated_at)
         self.assertNotIn(museum.pk, [item.activity_id for item in items])
@@ -371,6 +380,48 @@ class BuildTests(TestCase):
         messages = [str(m) for m in get_messages(response.wsgi_request)]
         self.assertTrue(any('both pinned' in message for message in messages))
         self.assertFalse(Itinerary.objects.exists())
+
+    def test_only_votable_activities_can_be_pinned(self):
+        rejected = self.activity(
+            'Rejected river cruise', 10, 60, '0', [], status=ProposalStatus.REJECTED,
+        )
+        pending = self.activity(
+            'Pending tile workshop', 12, 60, '0', [], status=ProposalStatus.PROPOSED,
+        )
+        page = self.client.get(self.constraints_url())
+        self.assertNotContains(page, 'Rejected river cruise')
+        self.assertNotContains(page, 'Pending tile workshop')
+        for activity in (rejected, pending):
+            response = self.client.post(self.constraints_url(), {
+                'must_have': [str(activity.pk)], 'day_hours': '8',
+            })
+            self.assertContains(response, 'Pick activities from the list.')
+        self.assertFalse(ItineraryConstraint.objects.exists())
+
+    def test_an_activity_in_the_itinerary_cannot_be_deleted(self):
+        walk = self.activity('Walk', 10, 60, '0', [4, 4])
+        build_itinerary(self.trip)
+        url = reverse('web:proposal_delete', args=[self.trip.slug, 'activity', walk.pk])
+        response = self.client.post(url)
+        self.assertRedirects(
+            response, reverse('web:decisions', args=[self.trip.slug]),
+            fetch_redirect_response=False,
+        )
+        messages = [str(m) for m in get_messages(response.wsgi_request)]
+        self.assertIn('This activity is in the trip’s itinerary and can’t be deleted.', messages)
+        walk.refresh_from_db()
+        self.assertEqual(walk.status, ProposalStatus.APPROVED)
+        self.assertEqual(walk.scores.count(), 2)
+
+    def test_the_pages_say_when_voting_is_still_open(self):
+        self.activity('Walk', 10, 60, '0', [4, 4])
+        build_itinerary(self.trip)
+        self.assertContains(self.client.get(self.constraints_url()), 'Voting is still open.')
+        self.assertContains(self.client.get(self.build_url()), 'Voting is still open')
+        self.trip.voting_closed_at = timezone.now()
+        self.trip.save()
+        self.assertNotContains(self.client.get(self.constraints_url()), 'Voting is still open')
+        self.assertNotContains(self.client.get(self.build_url()), 'Voting is still open')
 
     def test_a_bad_daily_cap_is_shown_on_the_form(self):
         response = self.client.post(self.constraints_url(), {
