@@ -38,11 +38,6 @@ class Trip(models.Model):
         validators=[MinValueValidator(Decimal('0.00'))],
     )
     currency = models.CharField(max_length=3, default='RON')
-    # R-11: how many hours of activities the itinerary may plan in one day.
-    day_hours = models.PositiveSmallIntegerField(
-        default=8,
-        validators=[MinValueValidator(1), MaxValueValidator(24)],
-    )
     final_destination = models.ForeignKey(
         'Destination',
         on_delete=models.SET_NULL,
@@ -500,11 +495,6 @@ class Itinerary(models.Model):
         blank=True,
         related_name='approved_itineraries',
     )
-    # When the generator last ran, and why it left each activity out (FR-22).
-    # The reasons are a snapshot of that run: scores can still change later.
-    # Each entry: {'activity': id, 'name', 'meta', 'score', 'reason'}.
-    generated_at = models.DateTimeField(null=True, blank=True)
-    excluded = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -519,15 +509,6 @@ class Itinerary(models.Model):
             raise ValidationError({'approved_by': 'Only trip participants can approve itineraries.'})
 
 
-class ConstraintKind(models.TextChoices):
-    # A free-text note for the group; the generator does not read it.
-    NOTE = 'note', 'Note'
-    # FR-21: the activity goes in whatever it scored, as long as it fits.
-    MUST_INCLUDE = 'must_include', 'Always include'
-    # FR-21: the most the chosen activities may cost on any one day.
-    DAILY_BUDGET = 'daily_budget', 'Daily spending cap'
-
-
 class ItineraryConstraint(models.Model):
     trip = models.ForeignKey(
         Trip,
@@ -539,52 +520,11 @@ class ItineraryConstraint(models.Model):
         on_delete=models.PROTECT,
         related_name='created_itinerary_constraints',
     )
-    kind = models.CharField(
-        max_length=20,
-        choices=ConstraintKind.choices,
-        default=ConstraintKind.NOTE,
-    )
-    activity = models.ForeignKey(
-        ActivityProposal,
-        on_delete=models.CASCADE,
-        null=True,
-        blank=True,
-        related_name='itinerary_constraints',
-    )
-    amount = models.DecimalField(
-        max_digits=12,
-        decimal_places=2,
-        null=True,
-        blank=True,
-        validators=[MinValueValidator(Decimal('0.01'))],
-    )
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        constraints = [
-            models.CheckConstraint(
-                condition=~Q(kind='must_include') | Q(activity__isnull=False),
-                name='must_include_constraint_has_activity',
-            ),
-            models.CheckConstraint(
-                condition=~Q(kind='daily_budget') | Q(amount__isnull=False),
-                name='daily_budget_constraint_has_amount',
-            ),
-            models.UniqueConstraint(
-                fields=['trip', 'activity'],
-                condition=Q(kind='must_include'),
-                name='unique_must_include_per_activity',
-            ),
-            models.UniqueConstraint(
-                fields=['trip'],
-                condition=Q(kind='daily_budget'),
-                name='unique_daily_budget_per_trip',
-            ),
-        ]
 
     def clean(self):
         if self.created_by_id and self.trip_id and not TripParticipant.objects.filter(
@@ -593,13 +533,6 @@ class ItineraryConstraint(models.Model):
             raise ValidationError(
                 {'created_by': 'Only trip participants can add itinerary constraints.'}
             )
-        if self.kind == ConstraintKind.MUST_INCLUDE:
-            if not self.activity_id:
-                raise ValidationError({'activity': 'Choose the activity to always include.'})
-            if self.trip_id and self.activity.destination.trip_id != self.trip_id:
-                raise ValidationError({'activity': 'The activity must belong to this trip.'})
-        if self.kind == ConstraintKind.DAILY_BUDGET and self.amount is None:
-            raise ValidationError({'amount': 'Set the most to spend in a day.'})
 
 
 class ItineraryItem(models.Model):

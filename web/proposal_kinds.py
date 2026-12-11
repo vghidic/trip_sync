@@ -176,8 +176,6 @@ def delete_blocker(kind, trip, proposal, user):
         return 'This proposal has already been deleted.'
     if kind.is_final(trip, proposal):
         return 'This proposal was chosen for the trip and can’t be deleted.'
-    if kind.model is ActivityProposal and proposal.itinerary_items.exists():
-        return 'This activity is in the trip’s itinerary and can’t be deleted.'
     if kind.model is Destination and proposal.activity_proposals.exclude(
         proposed_by=user,
     ).exclude(status=ProposalStatus.REMOVED).exists():

@@ -7,12 +7,10 @@ from django.http import Http404
 from django.shortcuts import redirect, render
 from django.utils import timezone
 
-from trips.itinerary_builder import ItineraryBuildError, build_itinerary
 from trips.models import (
     AccommodationVote,
     ActivityScore,
     DestinationVote,
-    Itinerary,
     ProposalStatus,
     TransferVote,
 )
@@ -21,14 +19,10 @@ from ..db_context import (
     build_context,
     constraints_context,
     trip_context,
+    trip_for_slug,
     user_initials,
 )
-from ..forms import (
-    ActivityRatingForm,
-    DestinationVoteForm,
-    ItineraryConstraintsForm,
-    PickOneVoteForm,
-)
+from ..forms import ActivityRatingForm, DestinationVoteForm, PickOneVoteForm
 from ..proposal_kinds import (
     KINDS,
     VISIBLE_STATUSES,
@@ -391,66 +385,33 @@ def close_vote(request, slug, decision_slug):
 
 
 def constraints(request, slug):
-    """What the build has to respect, and the button that runs it (FR-20, FR-21)."""
-    trip = _trip_for_member(slug, request.user)
-    if trip.organizer_id != request.user.pk:
-        raise Http404('Only the organizer can build the itinerary.')
-    if not trip.final_destination_id:
-        messages.info(request, 'Choose the final destination before building the itinerary.')
-        return redirect('web:decisions', slug=slug)
-
-    form = ItineraryConstraintsForm(
-        request.POST if request.method == 'POST' else None,
-        trip=trip,
-    )
-    if request.method == 'POST' and form.is_valid():
-        form.save(request.user)
-        try:
-            build_itinerary(trip)
-        except ItineraryBuildError as error:
-            # The constraints stay saved, so the page shows what to change.
-            messages.error(request, str(error))
-            return redirect('web:constraints', slug=slug)
-        messages.success(request, 'The itinerary is built. Here is why each activity is in or out.')
+    """What the build has to respect before it runs (FR-21)."""
+    if request.method == 'POST':
         return redirect('web:itinerary_build', slug=slug)
 
+    context = _shell(active_tab='decisions')
+    trip = trip_for_slug(slug)
     context = _shell_for_trip('decisions', trip)
     context.update(
         {
             'nav_section': 'trips',
-            'form': form,
-            'constraints': constraints_context(trip, form),
+            'constraints': constraints_context(trip),
         }
     )
     return render(request, 'web/planning/constraints.html', context)
 
 
 def itinerary_build(request, slug):
-    """The built itinerary, with a reason per activity (FR-20, FR-22, FR-25)."""
-    trip = _trip_for_member(slug, request.user)
-    is_organizer = trip.organizer_id == request.user.pk
+    """The generated day, with a reason per activity (FR-20, FR-22, FR-25)."""
     if request.method == 'POST':
-        if not is_organizer:
-            raise Http404('Only the organizer can approve the itinerary.')
-        itinerary = Itinerary.objects.filter(
-            destination_id=trip.final_destination_id,
-        ).first()
-        if itinerary is None:
-            messages.error(request, 'Build the itinerary before approving it.')
-            return redirect('web:itinerary_build', slug=slug)
-        if itinerary.approved_at is None:
-            itinerary.approved_at = timezone.now()
-            itinerary.approved_by = request.user
-            itinerary.save(update_fields=['approved_at', 'approved_by', 'updated_at'])
-            messages.success(request, 'The itinerary is approved.')
         return redirect('web:itinerary', slug=slug)
 
+    trip = trip_for_slug(slug)
     context = _shell_for_trip('itinerary', trip)
     context.update(
         {
             'nav_section': 'trips',
             'build': build_context(trip),
-            'is_organizer': is_organizer,
         }
     )
     return render(request, 'web/planning/itinerary_build.html', context)

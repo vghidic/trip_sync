@@ -1,13 +1,13 @@
-"""Building the itinerary from the group's scores (FR-19 to FR-22).
+"""The itinerary algorithm (FR-19 to FR-22), on plain values.
 
-Every activity already has a fixed start time and duration, so building the
+Every activity already has a fixed start time and duration, so generating the
 itinerary means choosing which activities go in:
 
     maximise    the sum of the group scores (each one the mean of the 1-5
                 scores the activity got, R-09)
     subject to  no two chosen activities overlap,
                 the chosen activities cost at most the budget (R-01, NFR-04),
-                each day holds at most ``trip.day_hours`` of plans (R-11),
+                each day holds at most the allowed hours of plans (R-11),
                 each day costs at most the daily cap, if one is set (FR-21),
                 every pinned activity is chosen (FR-21).
 
@@ -20,36 +20,25 @@ exact steps:
 2. A multiple-choice knapsack takes one way per block and keeps the total
    within the budget.
 
-``choose`` and ``explain`` work on plain ``Candidate`` values and never touch
-the database; ``plan_itinerary`` loads a trip and ``build_itinerary`` saves the
-result.
+Nothing here touches the database; ``planner.generator`` loads a trip into
+``Candidate`` values and saves the result.
 """
 
 from bisect import bisect_right
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
-from decimal import ROUND_FLOOR, Decimal
+from datetime import date, datetime
+from decimal import Decimal
 from fractions import Fraction
 
-from django.db import transaction
-from django.utils import timezone
 
-from .models import (
-    ConstraintKind,
-    Itinerary,
-    ItineraryItem,
-    ProposalStatus,
-)
-
-
-class ItineraryBuildError(Exception):
-    """The itinerary cannot be built. The message tells the organizer why."""
+class PlanError(Exception):
+    """The itinerary cannot be generated. The message tells the organizer why."""
 
 
 @dataclass(frozen=True)
 class Candidate:
-    """An approved activity the build may choose."""
+    """An approved activity the algorithm may choose."""
 
     id: int
     name: str
@@ -232,7 +221,7 @@ def _check_pins(candidates, limits):
     for index, a in enumerate(pins):
         for b in pins[index + 1:]:
             if _overlaps(a, b):
-                raise ItineraryBuildError(
+                raise PlanError(
                     f'“{a.name}” and “{b.name}” are both pinned, but they '
                     f'overlap. Unpin one of them.'
                 )
@@ -244,20 +233,20 @@ def _check_pins(candidates, limits):
         spend[pin.day] += pin.cost
     for day in sorted(minutes):
         if minutes[day] > limits.day_minutes:
-            raise ItineraryBuildError(
+            raise PlanError(
                 f'The pinned activities on {format_day(day)} take '
                 f'{format_hours(minutes[day])}, more than the '
                 f'{format_hours(limits.day_minutes)} allowed in a day.'
             )
         if limits.day_budget is not None and spend[day] > limits.day_budget:
-            raise ItineraryBuildError(
+            raise PlanError(
                 f'The pinned activities on {format_day(day)} cost '
                 f'{format_money(spend[day], limits.currency)}, more than the '
                 f'daily cap of {format_money(limits.day_budget, limits.currency)}.'
             )
     total = sum(pin.cost for pin in pins)
     if total > limits.budget:
-        raise ItineraryBuildError(
+        raise PlanError(
             f'The pinned activities cost {format_money(total, limits.currency)}, '
             f'more than the {format_money(limits.budget, limits.currency)} '
             f'budget for activities.'
@@ -267,8 +256,8 @@ def _check_pins(candidates, limits):
 def choose(candidates, limits):
     """The highest-scoring set of candidates that respects every limit.
 
-    Ties go to the cheaper set. Raises ItineraryBuildError when the pinned
-    activities cannot all fit.
+    Ties go to the cheaper set. Raises PlanError when the pinned activities
+    cannot all fit.
     """
     _check_pins(candidates, limits)
 
@@ -285,7 +274,7 @@ def choose(candidates, limits):
             if cost + more <= limits.budget
         ])
         if not front:  # _check_pins should have caught this already
-            raise ItineraryBuildError('The pinned activities do not fit together.')
+            raise PlanError('The pinned activities do not fit together.')
 
     _, _, chosen = front[-1]
     return tuple(sorted(chosen, key=lambda c: (c.start, c.id)))
@@ -385,158 +374,3 @@ def explain(candidates, chosen, limits):
         )
         for candidate in candidates
     }
-
-
-# ---- Loading and saving ----------------------------------------------------
-
-def _cents(amount):
-    return int((amount * 100).to_integral_value(rounding=ROUND_FLOOR))
-
-
-@dataclass(frozen=True)
-class Plan:
-    chosen: tuple           # Candidates, by start time
-    reasons: dict           # candidate id -> reason
-    excluded: list          # what Itinerary.excluded stores
-    limits: Limits
-
-
-def plan_itinerary(trip):
-    """Choose the activities for the trip's final destination. Writes nothing."""
-    destination = trip.final_destination
-    if destination is None:
-        raise ItineraryBuildError(
-            'Choose the final destination before building the itinerary.'
-        )
-
-    constraints = list(trip.itinerary_constraints.filter(is_active=True))
-    pinned = {
-        constraint.activity_id
-        for constraint in constraints
-        if constraint.kind == ConstraintKind.MUST_INCLUDE
-    }
-    day_cap = next(
-        (
-            constraint.amount
-            for constraint in constraints
-            if constraint.kind == ConstraintKind.DAILY_BUDGET
-        ),
-        None,
-    )
-    limits = Limits(
-        budget=_cents(trip.total_budget),
-        day_minutes=trip.day_hours * 60,
-        day_budget=_cents(day_cap) if day_cap is not None else None,
-        currency=trip.currency,
-    )
-
-    candidates = []
-    left_out = []   # (start, entry) for activities that never reach the search
-    # Only approved activities can be scored, so only they can be chosen. The
-    # pending and rejected ones are still listed, so the group sees why they
-    # are out; deleted ones (REMOVED) are gone for everyone.
-    activities = (
-        destination.activity_proposals
-        .filter(status__in=[
-            ProposalStatus.PROPOSED,
-            ProposalStatus.APPROVED,
-            ProposalStatus.REJECTED,
-        ])
-        .prefetch_related('scores')
-        .order_by('start_at', 'pk')
-    )
-    for activity in activities:
-        start = timezone.localtime(activity.start_at)
-        scores = [score.score for score in activity.scores.all()]
-        cost = _cents(activity.estimated_cost)
-        reason = None
-        if activity.status == ProposalStatus.REJECTED:
-            reason = (
-                f'Rejected by the organizer: “{activity.rejection_reason}”'
-                if activity.rejection_reason else 'Rejected by the organizer.'
-            )
-        elif activity.status == ProposalStatus.PROPOSED:
-            reason = 'Awaiting the organizer’s review, so it could not be scored yet.'
-        elif not trip.departure_date <= start.date() <= trip.return_date:
-            reason = 'Falls outside the trip dates.'
-        elif not scores and activity.pk not in pinned:
-            # R-12: an activity nobody scored is not weighed by the build.
-            reason = 'Nobody has scored it yet, so the build cannot weigh it.'
-        if reason:
-            left_out.append((start, _excluded_entry(
-                activity.pk, activity.name, start, activity.duration_minutes,
-                cost, Fraction(sum(scores), len(scores)) if scores else None,
-                reason, trip.currency,
-            )))
-            continue
-        candidates.append(Candidate(
-            id=activity.pk,
-            name=activity.name,
-            start=start,
-            end=start + timedelta(minutes=activity.duration_minutes),
-            day=start.date(),
-            minutes=activity.duration_minutes,
-            cost=cost,
-            score=Fraction(sum(scores), len(scores)) if scores else Fraction(0),
-            votes=len(scores),
-            pinned=activity.pk in pinned,
-        ))
-
-    chosen = choose(candidates, limits)
-    reasons = explain(candidates, chosen, limits)
-    picked = {candidate.id for candidate in chosen}
-    for candidate in candidates:
-        if candidate.id not in picked:
-            left_out.append((candidate.start, _excluded_entry(
-                candidate.id, candidate.name, candidate.start, candidate.minutes,
-                candidate.cost, candidate.score, reasons[candidate.id],
-                trip.currency,
-            )))
-    left_out.sort(key=lambda pair: (pair[0], pair[1]['activity']))
-    return Plan(
-        chosen=chosen,
-        reasons=reasons,
-        excluded=[entry for _, entry in left_out],
-        limits=limits,
-    )
-
-
-def _excluded_entry(pk, name, start, minutes, cost, score, reason, currency):
-    """One entry of Itinerary.excluded; ``score`` is None when nobody scored it."""
-    return {
-        'activity': pk,
-        'name': name,
-        'meta': activity_meta(start, minutes, cost, currency),
-        'score': f'{float(score):.1f}' if score is not None else '—',
-        'reason': reason,
-    }
-
-
-@transaction.atomic
-def build_itinerary(trip):
-    """Run the build and save it as the destination's draft itinerary."""
-    plan = plan_itinerary(trip)
-    itinerary, _ = Itinerary.objects.get_or_create(destination=trip.final_destination)
-    itinerary.items.all().delete()
-
-    positions = defaultdict(int)
-    items = []
-    for candidate in plan.chosen:
-        items.append(ItineraryItem(
-            itinerary=itinerary,
-            activity_id=candidate.id,
-            start_at=candidate.start,
-            duration_minutes=candidate.minutes,
-            position=positions[candidate.day],
-            reason=plan.reasons[candidate.id],
-        ))
-        positions[candidate.day] += 1
-    ItineraryItem.objects.bulk_create(items)
-
-    itinerary.generated_at = timezone.now()
-    itinerary.excluded = plan.excluded
-    # A rebuilt itinerary is a new draft: an earlier approval no longer applies.
-    itinerary.approved_at = None
-    itinerary.approved_by = None
-    itinerary.save()
-    return itinerary

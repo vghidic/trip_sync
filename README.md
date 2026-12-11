@@ -75,12 +75,6 @@ Fluxul unei propuneri:
    transfer fiecare membru alege o singură opțiune (dacă alege alta, votul se
    mută). Votul poate fi schimbat până la închiderea votării. Membrii văd
    rezultatele agregate; organizatorul vede toate buletinele individuale.
-4. **Selectată sau exclusă** – organizatorul construiește itinerarul din
-   `/trips/<slug>/decisions/constraints/`. Intră în calcul doar activitățile
-   aprobate și notate ale destinației finale; `/trips/<slug>/itinerary/build/`
-   arată fiecărui membru de ce a intrat sau a rămas pe dinafară fiecare
-   activitate (inclusiv motivul respingerii). Algoritmul este descris în
-   [doc/itinerary_algorithm.md](doc/itinerary_algorithm.md).
 
 Autorul își poate **edita** propunerea cât timp nu e aprobată și votarea e
 deschisă; o propunere respinsă și apoi editată se întoarce la organizator. Își
@@ -88,7 +82,7 @@ poate **șterge** propunerea cât timp votarea e deschisă: voturile ei se șter
 ele, iar propunerea primește statusul `removed` și nu mai apare nicăieri. O
 destinație nu poate fi ștearsă dacă alți membri au propus activități la ea sau
 dacă a fost aleasă ca destinație finală; activitățile proprii ale autorului se
-șterg împreună cu ea. O activitate care e deja în itinerar nu poate fi ștearsă.
+șterg împreună cu ea.
 
 După închiderea votării nu se mai pot adăuga, edita, șterge sau revizui
 propuneri. Algoritmul de alegere a variantelor finale nu este încă implementat.

@@ -24,7 +24,7 @@
           <legend class="fieldset__legend">Always include</legend>
           {% for item in constraints.must_have %}
             <label class="check">
-              <input type="checkbox" name="must_have" value="{{ item.id }}"
+              <input type="checkbox" name="must_have" value="{{ forloop.counter0 }}"
                      {% if item.pinned %}checked{% endif %}>
               <span class="check__face">
                 <span class="check__box">
@@ -36,12 +36,7 @@
                 </span>
               </span>
             </label>
-          {% empty %}
-            <p class="field__hint">
-              No approved activities at the final destination yet.
-            </p>
           {% endfor %}
-          {% for error in form.must_have.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
           <p class="field__hint">
             Pinned activities go in whatever they scored, as long as they fit.
             Pin too many and there is nothing left for the scores to decide.
@@ -51,16 +46,12 @@
         <div class="field flow-lg">
           <label class="field__label" for="day-budget">Most to spend in a day</label>
           <div class="input-group">
-            <span class="input-group__affix">{{ constraints.currency }}</span>
-            <input class="input{% if form.day_budget.errors %} input--invalid{% endif %}"
-                   id="day-budget" name="day_budget" type="text"
-                   inputmode="decimal" placeholder="No cap"
-                   value="{{ constraints.day_budget }}">
+            <span class="input-group__affix">&euro;</span>
+            <input class="input" id="day-budget" name="day_budget" type="text"
+                   inputmode="numeric" value="{{ constraints.day_budget }}">
           </div>
-          {% for error in form.day_budget.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
           <p class="field__hint">
-            For the whole group, out of the activity budget. This stops one day
-            eating the whole trip. Leave it empty for no cap.
+            Shared trip budget. This stops one day eating the whole weekend.
           </p>
         </div>
 
@@ -78,7 +69,6 @@
               </label>
             {% endfor %}
           </div>
-          {% for error in form.day_hours.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
         </fieldset>
 
         <div class="step-actions">
@@ -87,7 +77,7 @@
             Back to decisions
           </a>
           <button class="btn" type="submit">
-            Save &amp; build the itinerary
+            Save &amp; build the Saturday
             <svg class="icon icon--sm" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
           </button>
         </div>
@@ -100,37 +90,12 @@
         <div>
           <p class="organizer-note__title">The build never breaks these.</p>
           <p class="organizer-note__body">
-            The chosen set never costs more than the budget and fits inside
+            The chosen set always costs less than the budget and fits inside
             the hours. If a pin makes that impossible, you&rsquo;ll be told
-            which one. Building again replaces the draft and clears an
-            earlier approval.
+            which one.
           </p>
         </div>
       </div>
-      {% if constraints.voting_open %}
-        <div class="organizer-note">
-          <svg class="icon icon--sm icon--muted icon--lead" aria-hidden="true"><use href="#i-info"></use></svg>
-          <div>
-            <p class="organizer-note__title">Voting is still open.</p>
-            <p class="organizer-note__body">
-              Only approved activities with at least one score are weighed, and
-              scores can still change. You can build a draft now and build again
-              once voting is closed.
-            </p>
-          </div>
-        </div>
-      {% endif %}
-      {% for note in constraints.notes %}
-        <div class="organizer-note">
-          <svg class="icon icon--sm icon--muted icon--lead" aria-hidden="true"><use href="#i-info"></use></svg>
-          <div>
-            <p class="organizer-note__title">{{ note.title }}</p>
-            {% if note.description %}
-              <p class="organizer-note__body">{{ note.description }}</p>
-            {% endif %}
-          </div>
-        </div>
-      {% endfor %}
     </aside>
   </div>
 {% endblock %}

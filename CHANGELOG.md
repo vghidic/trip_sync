@@ -33,24 +33,7 @@
   membru are un vot curent per propunere, pe care îl poate schimba până la
   închiderea votării. Membrii văd rezultatele agregate, iar organizatorul vede
   buletinele individuale.
-- Generarea itinerarului (FR-19–FR-22, `trips/itinerary_builder.py`): alege
-  activitățile aprobate cu suma maximă a scorurilor de grup, fără suprapuneri,
-  în limita bugetului, a orelor pe zi și a plafonului zilnic, cu activitățile
-  fixate incluse obligatoriu. Algoritmul este exact (programare dinamică pe zile
-  + rucsac pe buget); descrierea e în `doc/itinerary_algorithm.md`.
-- Pagina de constrângeri a organizatorului salvează pinii, plafonul zilnic și
-  orele pe zi, apoi rulează build-ul. Dacă pinii nu încap, mesajul spune de ce.
-  Se pot fixa doar activitățile care se pot vota (aprobate) la destinația
-  finală. Cât timp votarea e deschisă, pagina spune că scorurile se mai pot
-  schimba.
-- Pagina de build arată, pentru fiecare activitate, motivul includerii sau
-  excluderii, inclusiv activitățile încă în review și pe cele respinse, cu
-  motivul dat de organizator. Organizatorul aprobă itinerarul de acolo (FR-25).
-  Pagina de itinerar are linkul „Why these activities”.
-- Migrarea `0005_itinerary_builder`: `Trip.day_hours`, câmpurile `kind`,
-  `activity` și `amount` pe `ItineraryConstraint`, plus `generated_at` și
-  `excluded` pe `Itinerary`. Migrarea `0006_merge_20261211_1845` o unește cu
-  `0005_proposal_rejection_reason`.
+
 - Aprobare și respingere de propuneri de către organizator (SCRUM-17), pentru
   toate tipurile. Respingerea cere un motiv, iar propunerea respinsă rămâne
   vizibilă membrilor cu statusul „Rejected” și motivul.
@@ -68,8 +51,6 @@
   are nevoie și ca destinația ei să nu fie respinsă sau ștearsă.
 - Pagina deciziilor arată toate cele patru tipuri de propuneri, inclusiv pe cele
   respinse, iar închiderea votării acoperă și cazarea și transferul.
-- O activitate care e în itinerarul construit nu mai poate fi ștearsă de
-  autorul ei, la fel ca o propunere aleasă ca variantă finală.
 - Toate paginile cer utilizator autentificat (`LoginRequiredMiddleware`), cu
   excepția login, register, invitații și linkuri read-only.
 - Destinația opțională introdusă de organizator la creare rămâne propusă și nu
@@ -93,12 +74,6 @@
 - Linkurile read-only sunt validate în baza de date și verifică revocarea și
   expirarea.
 - Datele mock nu mai sunt încărcate din `web/demo_data.py`.
-- Paginile de constrângeri și de build cer acum calitatea de membru al
-  excursiei; constrângerile și aprobarea sunt doar pentru organizator.
-- `seed_demo_data` construiește itinerarul demo cu algoritmul de generare, cu 6
-  ore pe zi, în loc de itemi scriși de mână. Bazele existente își păstrează
-  itinerarul.
-- Pagina de itinerar nu mai crapă când itinerarul lipsește sau nu are activități.
 
 ### Fixed
 

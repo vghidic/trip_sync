@@ -1,0 +1,243 @@
+{% extends "web/layouts/base.html" %}
+
+{% block title %}Itinerary planner &middot; {{ trip.destination }}{% endblock %}
+
+{% block content %}
+  {% include "web/partials/trip_header.html" %}
+
+  <div class="page-head">
+    <p class="eyebrow">
+      Itinerary planner{% if window.status %} &middot; {{ window.status }}{% endif %}{% if window.note %} &middot; {{ window.note }}{% endif %}
+    </p>
+    <h1 class="page-head__title">The plan, and why.</h1>
+    <p class="page-head__lede">
+      The algorithm picks the activities with the highest total group score that
+      don&rsquo;t overlap and fit the budget and the hours in a day. Every
+      activity says why it is in or out.
+    </p>
+  </div>
+
+  {% if not window.has_destination %}
+    <div class="card">
+      <p class="organizer-note__title">No final destination yet.</p>
+      <p class="meta">
+        The itinerary is generated from the approved, scored activities of the
+        final destination, so it can start once that is chosen.
+      </p>
+    </div>
+  {% else %}
+  <div class="split">
+    <div class="stack stack--loose">
+
+      {% if window.voting_open %}
+        <div class="organizer-note">
+          <svg class="icon icon--sm icon--muted icon--lead" aria-hidden="true"><use href="#i-info"></use></svg>
+          <div>
+            <p class="organizer-note__title">Voting is still open.</p>
+            <p class="organizer-note__body">
+              Scores can still change, so generate the itinerary again once voting is closed.
+            </p>
+          </div>
+        </div>
+      {% endif %}
+
+      {% if window.meters %}
+        <div class="build__meters">
+          {% for meter in window.meters %}
+            <div class="meter">
+              <div class="meter__head">
+                <span class="meter__label">{{ meter.label }}</span>
+                <span class="meter__value">{{ meter.value }}</span>
+              </div>
+              <div class="meter__track">
+                <span class="meter__fill" style="width: {{ meter.pct }}%"></span>
+              </div>
+              <p class="meter__note">{{ meter.note }}</p>
+            </div>
+          {% endfor %}
+          <div>
+            <span class="meter__label">{{ window.score.label }}</span>
+            <p class="build__score-value">{{ window.score.value }}</p>
+            <p class="meter__note">{{ window.score.note }}</p>
+          </div>
+        </div>
+      {% endif %}
+
+      {% for day in window.days %}
+        <section class="outcome-group">
+          <div class="day-head">
+            <h2>{{ day.title }}</h2>
+            <span class="meta">{{ day.note }}</span>
+          </div>
+          {% for entry in day.entries %}
+            <article class="outcome">
+              <span class="outcome__time">{{ entry.time }}</span>
+              <span class="photo photo--default photo--thumb"></span>
+              <div>
+                <h3 class="outcome__name">{{ entry.name }}</h3>
+                <p class="outcome__meta">{{ entry.meta }}</p>
+                <p class="outcome__reason">
+                  <svg class="icon icon--sm icon--muted icon--lead" aria-hidden="true"><use href="#i-check-circle"></use></svg>
+                  {{ entry.reason|default:"No reason recorded." }}
+                </p>
+                {% if entry.warning %}
+                  <p class="field__error">{{ entry.warning }}</p>
+                {% endif %}
+              </div>
+              <div class="outcome__score">
+                <span class="outcome__score-value">{{ entry.score }}</span>
+                <span class="outcome__score-label">Group score</span>
+              </div>
+            </article>
+          {% endfor %}
+        </section>
+      {% empty %}
+        <div class="card">
+          {% if window.unsaved %}
+            <p class="organizer-note__title">Nothing fits.</p>
+            <p class="meta">No activity fits the limits, so nothing was saved. The reasons are below.</p>
+          {% else %}
+            <p class="organizer-note__title">No itinerary yet.</p>
+            <p class="meta">
+              {% if is_organizer %}Set the limits and generate it.{% else %}The organizer generates it once the votes are in.{% endif %}
+            </p>
+          {% endif %}
+        </div>
+      {% endfor %}
+
+      {% if window.legacy %}
+        <p class="meta">
+          This itinerary was not generated here, so the reasons for left-out
+          activities are not known yet. Generating it again shows them.
+        </p>
+      {% endif %}
+
+      {% if window.excluded %}
+        <section class="outcome-group">
+          <div class="outcome-group__head">
+            <h2 class="outcome-group__title">Left out</h2>
+            <span class="meta">{{ window.excluded|length }} activit{{ window.excluded|pluralize:"y,ies" }}</span>
+          </div>
+          {% for item in window.excluded %}
+            <article class="outcome outcome--out">
+              <span class="photo photo--default photo--thumb"></span>
+              <div>
+                <h3 class="outcome__name">{{ item.name }}</h3>
+                <p class="outcome__meta">{{ item.meta }}</p>
+                <p class="outcome__reason">
+                  <svg class="icon icon--sm icon--muted icon--lead" aria-hidden="true"><use href="#i-info"></use></svg>
+                  {{ item.reason }}
+                </p>
+              </div>
+              <div class="outcome__score">
+                <span class="outcome__score-value">{{ item.score }}</span>
+                <span class="outcome__score-label">Group score</span>
+              </div>
+            </article>
+          {% endfor %}
+        </section>
+      {% endif %}
+
+      <div class="step-actions">
+        <a class="step-actions__back" href="{% url 'web:itinerary' trip.slug %}">
+          <svg class="icon icon--sm" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
+          Back to the itinerary
+        </a>
+        {% if window.can_approve %}
+          <form method="post" action="">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="approve">
+            <button class="btn" type="submit">
+              Approve this itinerary
+              <svg class="icon icon--sm" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+            </button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+
+    <aside class="split__rail stack stack--loose">
+      {% if is_organizer %}
+        <div class="card">
+          <form method="post" action="" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="action" value="generate">
+
+            <fieldset class="fieldset">
+              <legend class="fieldset__legend">Always include</legend>
+              {% for pin in settings.pins %}
+                <label class="check">
+                  <input type="checkbox" name="pinned" value="{{ pin.id }}" {% if pin.checked %}checked{% endif %}>
+                  <span class="check__face">
+                    <span class="check__box">
+                      <svg class="icon icon--sm" aria-hidden="true"><use href="#i-check"></use></svg>
+                    </span>
+                    <span class="check__body">
+                      <span class="check__name">{{ pin.name }}</span>
+                      <span class="check__meta">{{ pin.meta }}</span>
+                    </span>
+                  </span>
+                </label>
+              {% empty %}
+                <p class="field__hint">No approved activities at the final destination yet.</p>
+              {% endfor %}
+              {% for error in form.pinned.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+              <p class="field__hint">
+                Pinned activities go in whatever they scored, as long as they fit.
+              </p>
+            </fieldset>
+
+            <div class="field flow-lg">
+              <label class="field__label" for="daily-budget">Most to spend in a day</label>
+              <div class="input-group">
+                <span class="input-group__affix">{{ settings.currency }}</span>
+                <input class="input{% if form.daily_budget.errors %} input--invalid{% endif %}"
+                       id="daily-budget" name="daily_budget" type="text"
+                       inputmode="decimal" placeholder="No cap"
+                       value="{{ settings.daily_budget }}">
+              </div>
+              {% for error in form.daily_budget.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+              <p class="field__hint">
+                For the whole group. The trip&rsquo;s activity budget is {{ settings.budget }}.
+              </p>
+            </div>
+
+            <fieldset class="fieldset flow-lg">
+              <legend class="fieldset__legend">Hours of plans in a day</legend>
+              <div class="choices">
+                {% for choice in settings.hour_choices %}
+                  <label class="choice">
+                    <input type="radio" name="day_hours" value="{{ choice.value }}"
+                           {% if choice.value == settings.day_hours %}checked{% endif %}>
+                    <span class="choice__face">
+                      <span class="choice__value">{{ choice.label }}</span>
+                      <span class="choice__note">{{ choice.note }}</span>
+                    </span>
+                  </label>
+                {% endfor %}
+              </div>
+              {% for error in form.day_hours.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+            </fieldset>
+
+            <button class="btn btn--spread flow-lg" type="submit">
+              Generate the itinerary
+              <svg class="icon icon--sm" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+            </button>
+            <p class="field__hint">
+              Generating again replaces the draft and clears an earlier approval.
+            </p>
+          </form>
+        </div>
+      {% else %}
+        <div class="organizer-note">
+          <svg class="icon icon--sm icon--muted icon--lead" aria-hidden="true"><use href="#i-info"></use></svg>
+          <div>
+            <p class="organizer-note__title">The organizer&rsquo;s limits</p>
+            <p class="organizer-note__body">{{ settings.summary }}</p>
+          </div>
+        </div>
+      {% endif %}
+    </aside>
+  </div>
+  {% endif %}
+{% endblock %}
