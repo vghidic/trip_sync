@@ -87,6 +87,16 @@ dacă a fost aleasă ca destinație finală; activitățile proprii ale autorulu
 După închiderea votării nu se mai pot adăuga, edita, șterge sau revizui
 propuneri. Algoritmul de alegere a variantelor finale nu este încă implementat.
 
+### Membrii grupului
+
+Linkul de invitație deschis de cineva deja autentificat arată un singur buton
+„Join”, fără formular de cont; cine e deja membru ajunge direct la grup și nu e
+adăugat a doua oară. Un participant își poate părăsi grupul, iar organizatorul
+poate elimina un membru (dar nu pe sine; organizatorul nu își poate părăsi
+grupul). Cine iese pierde accesul la toate paginile grupului (404), iar
+voturile și scorurile lui din grup se șterg, deci nu mai contează la rezultate.
+Propunerile și cheltuielile lui rămân în grup.
+
 ### Teste
 
 Cu baza de date pornită (`docker compose up -d db`):
@@ -142,6 +152,8 @@ Rute:
 | `/trips/lisbon/expenses/`                      | Cheltuieli si buget cheltuit |
 | `/trips/lisbon/expenses/new/`                  | Inregistrare cheltuiala     |
 | `/trips/lisbon/expenses/balances/`             | Cine cui datoreaza          |
+| `/trips/lisbon/members/leave/`                 | Părăsire grup (participant) |
+| `/trips/lisbon/members/<id>/remove/`           | Eliminare membru (organizator) |
 | `/styleguide/`                                 | Toate componentele, pe o pagina |
 
 Structura CSS (`web/static/web/css/`):

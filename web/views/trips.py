@@ -21,7 +21,6 @@ from ..db_context import (
     itinerary_context,
     short_date,
     trip_context,
-    trip_for_slug,
 )
 from ..forms import (
     TRIP_CURRENCIES,
@@ -146,6 +145,7 @@ def trip_overview(request, slug):
             ],
             'destination_count': destination_count,
             'activity_count': activity_count,
+            'is_organizer': request.user.pk == trip.organizer_id,
             'trip_progress': _segments(
                 trip_data['decisions_settled'],
                 trip_data['decisions_total'],
@@ -156,7 +156,7 @@ def trip_overview(request, slug):
 
 
 def itinerary(request, slug):
-    trip = trip_for_slug(slug)
+    trip = _trip_for_member(slug, request.user)
     context = _shell_for_trip('itinerary', trip)
     context.update(
         {

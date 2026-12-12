@@ -26,13 +26,26 @@
           <div class="people">
             {% for friend in trip.friends %}
               <span class="people__person">
-                <span class="avatar{% if friend.is_me %} avatar--me{% endif %}">
+                <span class="avatar{% if friend.id == user.pk %} avatar--me{% endif %}">
                   {{ friend.initials }}
                 </span>
                 <span class="people__name">{{ friend.name }}</span>
+                {% if friend.is_organizer %}
+                  <span class="meta meta--xs">Organizer</span>
+                {% elif is_organizer %}
+                  {# SCRUM-13: the organizer removes anyone but themself. #}
+                  <a class="meta meta--xs" href="{% url 'web:remove_member' trip.slug friend.id %}">Remove</a>
+                {% endif %}
               </span>
             {% endfor %}
           </div>
+          {% if not is_organizer %}
+            {# SCRUM-12: participants can leave; the organizer can't. #}
+            <a class="friends-card__invite" href="{% url 'web:leave_trip' trip.slug %}">
+              <svg class="icon icon--sm" aria-hidden="true"><use href="#i-x"></use></svg>
+              Leave group
+            </a>
+          {% endif %}
         </div>
       </div>
     </div>

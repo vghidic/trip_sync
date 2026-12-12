@@ -19,7 +19,6 @@ from ..db_context import (
     build_context,
     constraints_context,
     trip_context,
-    trip_for_slug,
     user_initials,
 )
 from ..forms import ActivityRatingForm, DestinationVoteForm, PickOneVoteForm
@@ -386,11 +385,10 @@ def close_vote(request, slug, decision_slug):
 
 def constraints(request, slug):
     """What the build has to respect before it runs (FR-21)."""
+    trip = _trip_for_member(slug, request.user)
     if request.method == 'POST':
         return redirect('web:itinerary_build', slug=slug)
 
-    context = _shell(active_tab='decisions')
-    trip = trip_for_slug(slug)
     context = _shell_for_trip('decisions', trip)
     context.update(
         {
@@ -403,10 +401,10 @@ def constraints(request, slug):
 
 def itinerary_build(request, slug):
     """The generated day, with a reason per activity (FR-20, FR-22, FR-25)."""
+    trip = _trip_for_member(slug, request.user)
     if request.method == 'POST':
         return redirect('web:itinerary', slug=slug)
 
-    trip = trip_for_slug(slug)
     context = _shell_for_trip('itinerary', trip)
     context.update(
         {

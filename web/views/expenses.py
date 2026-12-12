@@ -6,15 +6,14 @@ from ..db_context import (
     balances_context,
     itinerary_context,
     money_context,
-    trip_for_slug,
 )
 from ..ui_data import ui
-from .common import _shell_for_trip
+from .common import _shell_for_trip, _trip_for_member
 
 
 def itinerary_map(request, slug):
     """The same day, drawn: the stay, the stops and the line between them."""
-    trip = trip_for_slug(slug)
+    trip = _trip_for_member(slug, request.user)
     context = _shell_for_trip('itinerary', trip)
     context.update(
         {
@@ -29,7 +28,7 @@ def itinerary_map(request, slug):
 
 def money(request, slug):
     """What the trip has cost and where your share stands (FR-28)."""
-    trip = trip_for_slug(slug)
+    trip = _trip_for_member(slug, request.user)
     context = _shell_for_trip('money', trip)
     context.update(
         {
@@ -42,10 +41,11 @@ def money(request, slug):
 
 def expense_new(request, slug):
     """Record something you paid for, and who it was for (FR-27)."""
+    trip = _trip_for_member(slug, request.user)
     if request.method == 'POST':
         return redirect('web:money', slug=slug)
 
-    context = _shell_for_trip('money', trip_for_slug(slug))
+    context = _shell_for_trip('money', trip)
     context.update(
         {
             'nav_section': 'trips',
@@ -57,7 +57,7 @@ def expense_new(request, slug):
 
 def balances(request, slug):
     """Who owes whom, and the fewest payments that settle it (FR-29)."""
-    trip = trip_for_slug(slug)
+    trip = _trip_for_member(slug, request.user)
     context = _shell_for_trip('money', trip)
     context.update(
         {
