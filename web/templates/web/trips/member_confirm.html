@@ -1,0 +1,47 @@
+{% extends "web/layouts/base.html" %}
+
+{% block title %}{{ copy.title }} &middot; {{ trip.name }}{% endblock %}
+
+{% block content %}
+  <div class="crumbs">
+    <div class="crumbs__trail">
+      <a class="crumbs__back" href="{% url 'web:trip_overview' trip.slug %}"
+         aria-label="Back to the trip">
+        <svg class="icon" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
+      </a>
+      <a class="crumbs__link" href="{% url 'web:trip_overview' trip.slug %}">{{ trip.name }}</a>
+      <span class="crumbs__sep" aria-hidden="true">/</span>
+      <span class="crumbs__current">{{ copy.eyebrow }}</span>
+    </div>
+  </div>
+
+  <div class="new-trip__head">
+    <p class="eyebrow">{{ copy.eyebrow }}</p>
+    <h1 class="new-trip__title">{{ copy.title }}</h1>
+    <p class="new-trip__lede">{{ copy.lede }}</p>
+  </div>
+
+  <div class="card new-trip__form">
+    <div class="banner" role="alert">
+      <svg class="icon banner__icon" aria-hidden="true"><use href="#i-info"></use></svg>
+      <div class="banner__body">
+        <p class="banner__title">{{ votes_note }}</p>
+        <p class="banner__note">{{ copy.keeps_note }}</p>
+      </div>
+    </div>
+
+    <form method="post" action="">
+      {% csrf_token %}
+      <div class="step-actions">
+        <a class="step-actions__back" href="{% url 'web:trip_overview' trip.slug %}">
+          <svg class="icon icon--sm" aria-hidden="true"><use href="#i-arrow-left"></use></svg>
+          {{ copy.back }}
+        </a>
+        <button class="btn" type="submit">
+          <svg class="icon icon--sm" aria-hidden="true"><use href="#i-x"></use></svg>
+          {{ copy.submit }}
+        </button>
+      </div>
+    </form>
+  </div>
+{% endblock %}

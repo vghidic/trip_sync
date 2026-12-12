@@ -69,17 +69,23 @@
         <form method="post" action="" novalidate>
           {% csrf_token %}
 
-          {% include "web/partials/account_fields.html" %}
+          {% if signed_in_as %}
+            <p class="join__alt">Joining as <strong>{{ signed_in_as }}</strong>.</p>
+          {% else %}
+            {% include "web/partials/account_fields.html" %}
+          {% endif %}
 
           <button class="btn btn--block join__submit" type="submit">
             {{ variant.submit }}
           </button>
         </form>
 
-        <p class="join__alt">
-          {{ variant.alt_text }}
-          <a href="{{ alt_url }}">{{ variant.alt_link }}</a>
-        </p>
+        {% if not signed_in_as %}
+          <p class="join__alt">
+            {{ variant.alt_text }}
+            <a href="{{ alt_url }}">{{ variant.alt_link }}</a>
+          </p>
+        {% endif %}
 
         <p class="join__terms">
           You&rsquo;re joining one trip, not a mailing list. Leave whenever you

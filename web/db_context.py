@@ -3,6 +3,7 @@ from decimal import Decimal
 import hashlib
 import secrets
 
+from django.contrib.auth import get_user_model
 from django.shortcuts import get_object_or_404
 
 from trips.models import ReadOnlyShareLink, Trip, TripInvitation
@@ -62,6 +63,8 @@ def trip_context(trip):
         'photo': destination.city.lower() if destination else 'default',
         'friends': [
             {
+                'id': user.pk,
+                'is_organizer': user.pk == trip.organizer_id,
                 'name': user.get_full_name() or user.username,
                 'initials': ''.join(
                     part[0] for part in (user.first_name, user.last_name) if part
@@ -186,7 +189,12 @@ def balances_context(trip):
         for share in expense.shares.all():
             balances[share.user_id] -= share.amount_owed
 
-    users = {user.id: user for user in trip.participants.all()}
+    # Not just current participants: someone who left or was removed keeps
+    # the expenses they paid or shared, so they still appear here.
+    users = {
+        user.id: user
+        for user in get_user_model().objects.filter(pk__in=balances.keys())
+    }
     return [
         {
             'name': users[user_id].get_full_name() or users[user_id].username,
