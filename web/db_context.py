@@ -5,8 +5,13 @@ import secrets
 
 from django.contrib.auth import get_user_model
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 
-from trips.models import ReadOnlyShareLink, Trip, TripInvitation
+from trips.models import ProposalStatus, ReadOnlyShareLink, Trip, TripInvitation
+
+# Proposals still in the running. Rejected and deleted ones are out of the
+# decisions count and the itinerary build.
+OPEN_STATUSES = [ProposalStatus.PROPOSED, ProposalStatus.APPROVED]
 
 
 def money(value, currency):
@@ -49,15 +54,15 @@ def trip_context(trip):
             f'{"person" if len(participants) == 1 else "people"} in so far'
         ),
         'decisions_settled': (
-            trip.destinations.filter(status='approved').count()
-            + trip.accommodation_proposals.filter(status='approved').count()
-            + trip.transfer_proposals.filter(status='approved').count()
+            trip.destinations.filter(status=ProposalStatus.APPROVED).count()
+            + trip.accommodation_proposals.filter(status=ProposalStatus.APPROVED).count()
+            + trip.transfer_proposals.filter(status=ProposalStatus.APPROVED).count()
             + int(trip.final_destination_id is not None)
         ),
         'decisions_total': (
-            trip.destinations.count()
-            + trip.accommodation_proposals.count()
-            + trip.transfer_proposals.count()
+            trip.destinations.filter(status__in=OPEN_STATUSES).count()
+            + trip.accommodation_proposals.filter(status__in=OPEN_STATUSES).count()
+            + trip.transfer_proposals.filter(status__in=OPEN_STATUSES).count()
             + 1
         ),
         'photo': destination.city.lower() if destination else 'default',
@@ -90,8 +95,48 @@ def user_context(user):
     }
 
 
+def _empty_itinerary_context(trip, lede, nudge):
+    return {
+        'eyebrow': (
+            trip.final_destination.city if trip.final_destination else 'Itinerary'
+        ),
+        'title': 'No itinerary yet.',
+        'lede': lede,
+        'days': [],
+        'day_title': '',
+        'day_status': '',
+        'entries': [],
+        'gap_label': 'Time between plans',
+        'nudge': nudge,
+    }
+
+
 def itinerary_context(trip):
-    itinerary = trip.final_destination.itinerary
+    destination = trip.final_destination
+    if destination is None:
+        return _empty_itinerary_context(
+            trip,
+            'The group has not chosen a final destination yet.',
+            {
+                'title': 'Choose a destination',
+                'note': 'Settle where you are going before planning the days.',
+                'url': reverse('web:decisions', args=[trip.slug]),
+                'icon': 'pin',
+            },
+        )
+
+    build_nudge = {
+        'title': 'Build the itinerary',
+        'note': destination.city,
+        'url': reverse('planner:itinerary', args=[trip.slug]),
+        'icon': 'list',
+    }
+    itinerary = getattr(destination, 'itinerary', None)
+    if itinerary is None:
+        return _empty_itinerary_context(
+            trip, 'The itinerary has not been built yet.', build_nudge,
+        )
+
     entries_by_day = defaultdict(list)
     for item in itinerary.items.select_related('activity'):
         entries_by_day[item.start_at.date()].append({
@@ -106,6 +151,10 @@ def itinerary_context(trip):
         })
 
     ordered_days = sorted(entries_by_day.items())
+    if not ordered_days:
+        return _empty_itinerary_context(
+            trip, 'No activities have been scheduled yet.', build_nudge,
+        )
     days = [
         {
             'num': day.day,
@@ -117,7 +166,7 @@ def itinerary_context(trip):
     ]
     first_day, first_entries = ordered_days[0]
     return {
-        'eyebrow': f'{trip.final_destination.city} · {short_date(first_day)}',
+        'eyebrow': f'{destination.city} · {short_date(first_day)}',
         'title': 'The agreed itinerary.',
         'lede': 'Activities selected for the final destination.',
         'days': days,
@@ -127,7 +176,9 @@ def itinerary_context(trip):
         'gap_label': 'Time between plans',
         'nudge': {
             'title': 'Final destination selected',
-            'note': trip.final_destination.city,
+            'note': destination.city,
+            'url': reverse('web:itinerary_map', args=[trip.slug]),
+            'icon': 'pin',
         },
     }
 
@@ -216,27 +267,6 @@ def constraints_context(trip):
         for constraint in trip.itinerary_constraints.filter(is_active=True)
     ]
 
-
-def build_context(trip):
-    if not trip.final_destination_id:
-        return {'days': [], 'items': [], 'status': 'No final destination'}
-    itinerary = getattr(trip.final_destination, 'itinerary', None)
-    if itinerary is None:
-        return {'days': [], 'items': [], 'status': 'Itinerary not built'}
-    items = itinerary.items.select_related('activity')
-    return {
-        'days': sorted({item.start_at.date() for item in items}),
-        'items': [
-            {
-                'title': item.activity.name,
-                'start_at': item.start_at,
-                'duration_minutes': item.duration_minutes,
-                'reason': item.reason,
-            }
-            for item in items
-        ],
-        'status': 'Approved' if itinerary.approved_at else 'Draft',
-    }
 
 
 def create_share_token(trip, user):

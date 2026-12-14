@@ -10,6 +10,7 @@ from .collaboration import (
     share_view,
 )
 from .decisions import (
+    choose_destination,
     close_vote,
     constraints,
     decision,
@@ -45,6 +46,7 @@ __all__ = [
     'proposal_delete',
     'proposal_review',
     'close_vote',
+    'choose_destination',
     'constraints',
     'itinerary_build',
     'join',

@@ -38,6 +38,9 @@
               <div class="photo photo--{{ option.photo }} photo--landscape"></div>
             </div>
             <div class="option__body">
+              {% if option.is_final %}
+                <p class="eyebrow">Chosen for the trip</p>
+              {% endif %}
               <p class="eyebrow eyebrow--muted">{{ option.country }}</p>
               <h2 class="option__title option__title--display">{{ option.name }}</h2>
               <p class="option__blurb">{{ option.blurb }}</p>
@@ -59,7 +62,16 @@
               {% endif %}
             </div>
             <div class="option__actions">
-              {% if voting_closed %}
+              {% if can_choose_destination and option.is_leader %}
+                <form method="post" action="{% url 'web:choose_destination' trip.slug %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="destination" value="{{ option.id }}">
+                  <button class="btn btn--sm" type="submit">
+                    <svg class="icon icon--sm" aria-hidden="true"><use href="#i-check"></use></svg>
+                    Choose as final destination
+                  </button>
+                </form>
+              {% elif voting_closed %}
                 <span class="badge">Voting closed</span>
               {% else %}
                 <form class="vote-pair" method="post" action="">

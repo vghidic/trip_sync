@@ -28,13 +28,15 @@
         {% endfor %}
       </div>
 
-      <div class="day-head">
-        <h2>{{ itinerary.day_title }}</h2>
-        <span class="badge badge--ok">
-          <svg class="icon icon--sm" aria-hidden="true"><use href="#i-check"></use></svg>
-          {{ itinerary.day_status }}
-        </span>
-      </div>
+      {% if itinerary.days %}
+        <div class="day-head">
+          <h2>{{ itinerary.day_title }}</h2>
+          <span class="badge badge--ok">
+            <svg class="icon icon--sm" aria-hidden="true"><use href="#i-check"></use></svg>
+            {{ itinerary.day_status }}
+          </span>
+        </div>
+      {% endif %}
 
       <div class="timeline">
         {% for entry in itinerary.entries %}
@@ -61,8 +63,8 @@
       </div>
 
       <a class="banner banner--nudge itinerary__nudge"
-         href="{% url 'web:decision' trip.slug 'stay' %}">
-        <svg class="icon banner__icon" aria-hidden="true"><use href="#i-bed"></use></svg>
+         href="{{ itinerary.nudge.url }}">
+        <svg class="icon banner__icon" aria-hidden="true"><use href="#i-{{ itinerary.nudge.icon }}"></use></svg>
         <span class="banner__body">
           <span class="banner__title">{{ itinerary.nudge.title }}</span>
           <span class="banner__note">{{ itinerary.nudge.note }}</span>

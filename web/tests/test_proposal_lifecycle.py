@@ -82,6 +82,23 @@ class ProposalTestCase(TestCase):
         self.trip.save(update_fields=['voting_closed_at'])
 
 
+class DecisionCountTests(ProposalTestCase):
+    """Rejected and deleted proposals are out of the "Waiting on the group" count."""
+
+    def test_rejected_and_removed_proposals_are_not_counted(self):
+        self.destination(self.member, 'Lisbon', status=ProposalStatus.APPROVED)
+        self.destination(self.member, 'Porto', status=ProposalStatus.REJECTED)
+        self.stay(self.member, status=ProposalStatus.APPROVED)
+        self.stay(self.member, 'Hostel', status=ProposalStatus.REJECTED)
+        self.transfer(self.member, status=ProposalStatus.REMOVED)
+        self.client.force_login(self.organizer)
+
+        response = self.client.get(self.url('decisions'))
+
+        # Lisbon and the approved stay, out of those two plus the final destination.
+        self.assertContains(response, '2 of 3 settled')
+
+
 class EditProposalTests(ProposalTestCase):
     """SCRUM-16: I can edit only my own proposals, while voting is open."""
 

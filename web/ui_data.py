@@ -1,6 +1,6 @@
 from trips.models import ActivityProposal, Trip
 
-from .db_context import trip_context, user_context
+from .db_context import OPEN_STATUSES, trip_context, user_context
 
 
 class UiData:
@@ -83,6 +83,7 @@ class UiData:
     def _next_decision(self, trip):
         proposal = ActivityProposal.objects.filter(
             destination=trip.final_destination,
+            status__in=OPEN_STATUSES,
         ).first() if trip.final_destination_id else None
         return {
             'slug': 'activities',
