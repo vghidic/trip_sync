@@ -71,15 +71,11 @@ def compute(trip, plan):
     candidates = []
     left_out = []   # (start, entry) for activities that never reach the search
     # Only approved activities can be scored (SCRUM-18, SCRUM-19), so only they
-    # can be chosen. Pending and rejected ones are still listed so the group
-    # sees why they are out; deleted ones (REMOVED) are gone for everyone.
+    # can be chosen. Pending ones are still listed so the group sees why they
+    # are out; rejected and deleted ones are not part of the build at all.
     activities = (
         destination.activity_proposals
-        .filter(status__in=[
-            ProposalStatus.PROPOSED,
-            ProposalStatus.APPROVED,
-            ProposalStatus.REJECTED,
-        ])
+        .filter(status__in=[ProposalStatus.PROPOSED, ProposalStatus.APPROVED])
         .prefetch_related('scores')
         .order_by('start_at', 'pk')
     )
@@ -89,12 +85,7 @@ def compute(trip, plan):
         mean = Fraction(sum(scores), len(scores)) if scores else None
         cost = cents(activity.estimated_cost)
         reason = None
-        if activity.status == ProposalStatus.REJECTED:
-            reason = (
-                f'Rejected by the organizer: “{activity.rejection_reason}”'
-                if activity.rejection_reason else 'Rejected by the organizer.'
-            )
-        elif activity.status == ProposalStatus.PROPOSED:
+        if activity.status == ProposalStatus.PROPOSED:
             reason = 'Awaiting the organizer’s review, so it could not be scored yet.'
         elif not trip.departure_date <= start.date() <= trip.return_date:
             reason = 'Falls outside the trip dates.'

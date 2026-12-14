@@ -245,3 +245,104 @@ class VoteTests(TestCase):
         )
         self.trip.refresh_from_db()
         self.assertIsNotNone(self.trip.voting_closed_at)
+
+
+class FinalDestinationTests(TestCase):
+    """R-13: the most voted destination wins; the organizer breaks a tie."""
+
+    def setUp(self):
+        self.organizer = get_user_model().objects.create_user(
+            username='ana@example.com',
+            email='ana@example.com',
+            password='a-long-secret-1',
+        )
+        self.member = get_user_model().objects.create_user(
+            username='friend@example.com',
+            email='friend@example.com',
+            password='a-long-secret-2',
+        )
+        departure = timezone.localdate() + timedelta(days=10)
+        self.trip = Trip.objects.create(
+            name='Lisabona',
+            organizer=self.organizer,
+            departure_date=departure,
+            return_date=departure + timedelta(days=3),
+            budget_per_person=Decimal('500.00'),
+            currency='RON',
+        )
+        TripParticipant.objects.get_or_create(trip=self.trip, user=self.organizer)
+        TripParticipant.objects.create(trip=self.trip, user=self.member)
+        self.lisbon = self.destination('Lisbon')
+        self.porto = self.destination('Porto')
+        self.close_url = reverse('web:close_vote', args=[self.trip.slug, 'activities'])
+        self.choose_url = reverse('web:choose_destination', args=[self.trip.slug])
+        self.client.force_login(self.organizer)
+
+    def destination(self, city):
+        return Destination.objects.create(
+            trip=self.trip,
+            city=city,
+            country='Portugal',
+            created_by=self.organizer,
+            status=ProposalStatus.APPROVED,
+        )
+
+    def vote(self, user, destination, value=True):
+        DestinationVote.objects.create(destination=destination, user=user, value=value)
+
+    def test_closing_voting_picks_the_most_voted_destination(self):
+        self.vote(self.organizer, self.porto)
+        self.vote(self.member, self.porto)
+        self.vote(self.member, self.lisbon, value=False)
+
+        self.client.post(self.close_url)
+
+        self.trip.refresh_from_db()
+        self.assertEqual(self.trip.final_destination, self.porto)
+
+    def test_a_tie_is_left_to_the_organizer(self):
+        self.vote(self.organizer, self.porto)
+        self.vote(self.member, self.lisbon)
+
+        self.client.post(self.close_url)
+
+        self.trip.refresh_from_db()
+        self.assertIsNone(self.trip.final_destination)
+        response = self.client.get(
+            reverse('web:decision', args=[self.trip.slug, 'destination']),
+        )
+        self.assertContains(response, 'Choose as final destination', count=2)
+
+        response = self.client.post(self.choose_url, {'destination': self.lisbon.pk})
+
+        self.assertRedirects(
+            response,
+            reverse('planner:itinerary', args=[self.trip.slug]),
+            fetch_redirect_response=False,
+        )
+        self.trip.refresh_from_db()
+        self.assertEqual(self.trip.final_destination, self.lisbon)
+
+    def test_the_organizer_cannot_pick_a_destination_with_fewer_votes(self):
+        self.vote(self.organizer, self.porto)
+        self.trip.voting_closed_at = timezone.now()
+        self.trip.save(update_fields=['voting_closed_at'])
+
+        self.client.post(self.choose_url, {'destination': self.lisbon.pk})
+
+        self.trip.refresh_from_db()
+        self.assertIsNone(self.trip.final_destination)
+
+    def test_choosing_needs_closed_voting_and_the_organizer(self):
+        self.client.post(self.choose_url, {'destination': self.lisbon.pk})
+        self.trip.refresh_from_db()
+        self.assertIsNone(self.trip.final_destination)
+
+        self.trip.voting_closed_at = timezone.now()
+        self.trip.save(update_fields=['voting_closed_at'])
+        self.client.force_login(self.member)
+        response = self.client.post(self.choose_url, {'destination': self.lisbon.pk})
+
+        self.assertEqual(response.status_code, 404)
+        self.trip.refresh_from_db()
+        self.assertIsNone(self.trip.final_destination)

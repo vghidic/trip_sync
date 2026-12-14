@@ -111,6 +111,16 @@
                 Close voting
                 <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
               </a>
+            {% elif not has_final_destination %}
+              <a class="btn btn--spread" href="{% url 'web:decision' trip.slug 'destination' %}">
+                Choose the final destination
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+              </a>
+            {% else %}
+              <a class="btn btn--spread" href="{% url 'planner:itinerary' trip.slug %}">
+                Build the itinerary
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+              </a>
             {% endif %}
             <a class="btn btn--ghost btn--spread" href="{% url 'web:constraints' trip.slug %}">
               Set build constraints

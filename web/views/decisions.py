@@ -3,9 +3,11 @@
 from decimal import Decimal
 
 from django.contrib import messages
+from django.db.models import Count, Q
 from django.http import Http404
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from trips.models import (
     AccommodationVote,
@@ -16,7 +18,6 @@ from trips.models import (
 )
 
 from ..db_context import (
-    build_context,
     constraints_context,
     trip_context,
     trip_for_slug,
@@ -117,7 +118,43 @@ def _save_vote(request, trip, decision_slug, kind):
             messages.error(request, f'Choose an approved {kind.label.lower()}.')
 
 
+def _leading_destinations(trip):
+    """R-13: the approved destinations with the most yes votes. More than one
+    means a tie, which the organizer settles."""
+    destinations = list(
+        votable(KINDS['destination'], trip)
+        .annotate(yes=Count('votes', filter=Q(votes__value=True)))
+        .order_by('pk')
+    )
+    if not destinations:
+        return []
+    most = max(destination.yes for destination in destinations)
+    return [destination for destination in destinations if destination.yes == most]
+
+
+def _settle_destination(request, trip):
+    """Once voting is closed, pick the final destination if the votes decide it."""
+    if trip.final_destination_id is not None:
+        return
+    leaders = _leading_destinations(trip)
+    if len(leaders) == 1:
+        trip.final_destination = leaders[0]
+        trip.save(update_fields=['final_destination', 'updated_at'])
+        messages.success(
+            request, f'{leaders[0].city} has the most votes and is the final destination.',
+        )
+    elif leaders:
+        messages.info(
+            request,
+            'Destinations are tied on votes. Choose the final destination.',
+        )
+
+
 def _destination_options(trip, user, organizer_view):
+    leader_ids = (
+        {destination.pk for destination in _leading_destinations(trip)}
+        if trip.voting_closed_at else set()
+    )
     options = []
     for destination in votable(KINDS['destination'], trip).prefetch_related('votes__user'):
         votes = list(destination.votes.all())
@@ -130,6 +167,8 @@ def _destination_options(trip, user, organizer_view):
             'yes': sum(1 for v in votes if v.value),
             'no': sum(1 for v in votes if not v.value),
             'my_vote': 'yes' if my_vote is True else 'no' if my_vote is False else None,
+            'is_final': trip.final_destination_id == destination.pk,
+            'is_leader': destination.pk in leader_ids,
             'ballots': [
                 {'name': _name(v.user), 'value': 'Yes' if v.value else 'No'}
                 for v in votes
@@ -233,6 +272,11 @@ def decision(request, slug, decision_slug):
         'score_range': [1, 2, 3, 4, 5],
         'organizer_view': organizer_view,
         'voting_closed': trip.voting_closed_at is not None,
+        'can_choose_destination': (
+            organizer_view
+            and trip.voting_closed_at is not None
+            and trip.final_destination_id is None
+        ),
     })
     template = (
         decision_slug if decision_slug in ('destination', 'activities') else 'choice'
@@ -317,6 +361,7 @@ def decisions(request, slug):
         'pending_proposals': pending_proposals,
         'is_organizer': request.user.pk == trip.organizer_id,
         'voting_closed': trip.voting_closed_at is not None,
+        'has_final_destination': trip.final_destination_id is not None,
         'trip_progress': _segments(
             trip_data['decisions_settled'],
             trip_data['decisions_total'],
@@ -341,6 +386,7 @@ def close_vote(request, slug, decision_slug):
             messages.success(request, 'Voting is now closed for this trip.')
         else:
             messages.info(request, 'Voting was already closed for this trip.')
+        _settle_destination(request, trip)
         return redirect('web:decisions', slug=slug)
 
     approved = ProposalStatus.APPROVED
@@ -384,10 +430,43 @@ def close_vote(request, slug, decision_slug):
     return render(request, 'web/decisions/close_vote.html', context)
 
 
+@require_POST
+def choose_destination(request, slug):
+    """R-13: the organizer picks the final destination among the tied leaders."""
+    trip = _trip_for_member(slug, request.user)
+    if trip.organizer_id != request.user.pk:
+        raise Http404('Only the organizer can choose the final destination.')
+    decision_url = redirect('web:decision', slug=slug, decision_slug='destination')
+    if trip.voting_closed_at is None:
+        messages.error(request, 'Close voting before choosing the final destination.')
+        return decision_url
+    if trip.final_destination_id is not None:
+        messages.info(request, 'The final destination has already been chosen.')
+        return decision_url
+
+    pk = request.POST.get('destination', '')
+    if not pk.isdigit():
+        raise Http404('Unknown destination')
+    destination = get_object_or_404(votable(KINDS['destination'], trip), pk=pk)
+    if destination not in _leading_destinations(trip):
+        messages.error(
+            request, 'Only a destination with the most votes can be chosen.',
+        )
+        return decision_url
+
+    trip.final_destination = destination
+    trip.save(update_fields=['final_destination', 'updated_at'])
+    messages.success(
+        request,
+        f'{destination.city} is the final destination. You can build the itinerary now.',
+    )
+    return redirect('planner:itinerary', slug=slug)
+
+
 def constraints(request, slug):
     """What the build has to respect before it runs (FR-21)."""
     if request.method == 'POST':
-        return redirect('web:itinerary_build', slug=slug)
+        return redirect('planner:itinerary', slug=slug)
 
     context = _shell(active_tab='decisions')
     trip = trip_for_slug(slug)
@@ -402,16 +481,6 @@ def constraints(request, slug):
 
 
 def itinerary_build(request, slug):
-    """The generated day, with a reason per activity (FR-20, FR-22, FR-25)."""
-    if request.method == 'POST':
-        return redirect('web:itinerary', slug=slug)
-
-    trip = trip_for_slug(slug)
-    context = _shell_for_trip('itinerary', trip)
-    context.update(
-        {
-            'nav_section': 'trips',
-            'build': build_context(trip),
-        }
-    )
-    return render(request, 'web/planning/itinerary_build.html', context)
+    """Superseded by the planner's itinerary window, which generates, explains
+    and approves the itinerary (FR-20, FR-22, FR-25). Kept so old links work."""
+    return redirect('planner:itinerary', slug=slug)

@@ -117,6 +117,11 @@ class WindowTests(TestCase):
         response = self.client.get(reverse('web:itinerary', args=[self.trip.slug]))
 
         self.assertContains(response, 'Tram 28')
+        # "Final destination selected" leads to the map of the day.
+        self.assertEqual(
+            response.context['itinerary']['nudge']['url'],
+            reverse('web:itinerary_map', args=[self.trip.slug]),
+        )
 
     def test_activities_that_cannot_be_chosen_say_why(self):
         self.activity('Tram 28', 19, 10, 60, '10', [5, 5])
@@ -135,7 +140,9 @@ class WindowTests(TestCase):
         response = self.generate()
 
         self.assertEqual(self.chosen(), ['Tram 28'])
-        self.assertContains(response, 'Rejected by the organizer: “We eat at the market instead”')
+        # Rejected activities are left out of the build entirely, like deleted ones.
+        self.assertNotContains(response, 'Seafood dinner')
+        self.assertNotContains(response, 'We eat at the market instead')
         self.assertContains(response, 'Awaiting the organizer’s review, so it could not be scored yet.')
         self.assertContains(response, 'Nobody has scored it yet, so it cannot be weighed.')
         self.assertContains(response, 'Falls outside the trip dates.')

@@ -45,6 +45,8 @@ urlpatterns = [
          views.proposal_review, name='proposal_review'),
     path('trips/<slug:slug>/decisions/constraints/',
          views.constraints, name='constraints'),
+    path('trips/<slug:slug>/decisions/destination/choose/',
+         views.choose_destination, name='choose_destination'),
     path('trips/<slug:slug>/decisions/<slug:decision_slug>/close/',
          views.close_vote, name='close_vote'),
     path('trips/<slug:slug>/decisions/<slug:decision_slug>/',
