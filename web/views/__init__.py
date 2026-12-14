@@ -26,6 +26,7 @@ from .proposals import (
     propose,
 )
 from .expenses import balances, expense_new, itinerary_map, money
+from .members import leave_trip, remove_member
 from .trips import itinerary, new_trip, trip_overview, trips
 
 __all__ = [
@@ -58,4 +59,6 @@ __all__ = [
     'money',
     'expense_new',
     'balances',
+    'leave_trip',
+    'remove_member',
 ]

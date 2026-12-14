@@ -20,7 +20,6 @@ from trips.models import (
 from ..db_context import (
     constraints_context,
     trip_context,
-    trip_for_slug,
     user_initials,
 )
 from ..forms import ActivityRatingForm, DestinationVoteForm, PickOneVoteForm
@@ -465,11 +464,10 @@ def choose_destination(request, slug):
 
 def constraints(request, slug):
     """What the build has to respect before it runs (FR-21)."""
+    trip = _trip_for_member(slug, request.user)
     if request.method == 'POST':
         return redirect('planner:itinerary', slug=slug)
 
-    context = _shell(active_tab='decisions')
-    trip = trip_for_slug(slug)
     context = _shell_for_trip('decisions', trip)
     context.update(
         {

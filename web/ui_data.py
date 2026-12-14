@@ -144,6 +144,12 @@ class UiData:
         return {
             'signup': {'title': f'Join {trip.name}', 'lede': 'Create an account to join this trip.'},
             'signin': {'title': f'Sign in to {trip.name}', 'lede': 'Sign in to continue.'},
+            'accept': {
+                'title': f'Join {trip.name}',
+                'lede': 'Accept the invitation to plan this trip with the group.',
+                'panel_title': 'You’re signed in',
+                'submit': f'Join {trip.name}',
+            },
             'welcome': {'title': 'You are in.', 'lede': 'The trip is ready to plan together.'},
             'expired': {'title': 'This invitation is no longer available.'},
         }

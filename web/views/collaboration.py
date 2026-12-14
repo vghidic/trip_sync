@@ -1,5 +1,6 @@
 """Invitation, joining, and itinerary-sharing views."""
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required
 from django.http import Http404
 from django.shortcuts import redirect, render
@@ -12,12 +13,11 @@ from ..db_context import (
     itinerary_context,
     token_hash,
     trip_context,
-    trip_for_slug,
     user_initials,
 )
 from ..ui_data import ui
 from .accounts import _account_form, _complete_account
-from .common import _shell_for_trip
+from .common import _shell_for_trip, _trip_for_member
 
 
 def _live_invitation(token):
@@ -36,10 +36,43 @@ def _live_invitation(token):
 
 
 def _join_trip(token, user):
-    """Add the user to the trip the invite link belongs to, if it is live."""
+    """Add the user to the trip the invite link belongs to, if it is live.
+
+    Returns True when they were added, False when they were already in (a
+    member is never added twice) or the link no longer works.
+    """
     invitation = _live_invitation(token)
-    if invitation is not None:
-        TripParticipant.objects.get_or_create(trip=invitation.trip, user=user)
+    if invitation is None:
+        return False
+    _, created = TripParticipant.objects.get_or_create(
+        trip=invitation.trip, user=user,
+    )
+    return created
+
+
+def _join_signed_in(request, token, invitation):
+    """The invite link opened by someone who is already signed in (SCRUM-11).
+
+    No account form: one button to accept. Someone already in the group is
+    sent straight to it.
+    """
+    trip = invitation.trip
+    if trip.participants.filter(pk=request.user.pk).exists():
+        messages.info(request, f'You’re already in {trip.name}.')
+        return redirect('web:trip_overview', slug=trip.slug)
+
+    if request.method == 'POST':
+        _join_trip(token, request.user)
+        return redirect('web:join_welcome', token=token)
+
+    join_data = _join_context(invitation)
+    return render(request, 'web/invitations/join.html', {
+        'trip': trip_context(trip),
+        'join': join_data,
+        'mode': 'accept',
+        'variant': join_data['accept'],
+        'signed_in_as': request.user.get_full_name() or request.user.email,
+    })
 
 
 def _join_context(invitation):
@@ -68,6 +101,8 @@ def join(request, token, mode='signup'):
     invitation = _live_invitation(token)
     if invitation is None:
         return redirect('web:join_expired')
+    if request.user.is_authenticated:
+        return _join_signed_in(request, token, invitation)
 
     form = _account_form(request, mode)
     if request.method == 'POST' and form.is_valid():
@@ -120,7 +155,7 @@ def join_welcome(request, token):
 
 def share_manage(request, slug):
     """Make, inspect or revoke the read-only link (FR-09, NFR-02)."""
-    trip = trip_for_slug(slug)
+    trip = _trip_for_member(slug, request.user)
     token = (
         create_share_token(trip, trip.organizer) if request.method == 'POST' else None
     )

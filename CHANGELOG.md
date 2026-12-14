@@ -4,6 +4,19 @@
 
 ### Added
 
+- Membrii grupului (SCRUM-11, 12, 13), în `web/views/members.py`:
+  - **Alăturare:** un utilizator autentificat care deschide linkul de invitație
+    vede un buton „Join” în loc de formularul de cont; un membru existent e
+    trimis direct la grup și nu e adăugat a doua oară.
+  - **Părăsire grup:** `/trips/<slug>/members/leave/`, cu pagină de confirmare.
+    Organizatorul nu își poate părăsi grupul.
+  - **Eliminare membru:** `/trips/<slug>/members/<id>/remove/`, doar pentru
+    organizator și nu asupra lui însuși.
+  - La ieșire se șterg voturile și scorurile persoanei din acel grup.
+  - Pe Overview, lista de prieteni are „Remove” (organizator) și „Leave group”
+    (participant).
+- Teste: `web/tests/test_members.py`.
+
 - Comanda idempotentă `uv run manage.py seed_demo_data` pentru datasetul mock
   comun al echipei.
 - Modelul `ItineraryConstraint` și migrarea `0004_itineraryconstraint`.
@@ -47,6 +60,10 @@
 
 ### Changed
 
+- Itinerarul, harta, cheltuielile, balanțele, linkul read-only, constrângerile
+  și pagina de generare a itinerarului cer acum ca utilizatorul să fie membru
+  al grupului (404 altfel), ca restul paginilor grupului (R-04).
+
 - Doar propunerile aprobate pot fi votate (SCRUM-18, SCRUM-19); o activitate
   are nevoie și ca destinația ei să nu fie respinsă sau ștearsă.
 - Pagina deciziilor arată toate cele patru tipuri de propuneri, inclusiv pe cele
@@ -76,6 +93,8 @@
 - Datele mock nu mai sunt încărcate din `web/demo_data.py`.
 
 ### Fixed
+
+- Balanțele nu mai crapă când cineva care a plătit sau datorează a ieșit din grup.
 
 - `settings.py` citește acum `.env`, la fel ca `docker compose`. Înainte,
   Django folosea parola implicită `trip_sync` în timp ce containerul era creat
