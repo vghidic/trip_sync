@@ -16,7 +16,7 @@ from trips.models import (
 )
 
 
-class AgreedItineraryDayTests(TestCase):
+class AgreedItineraryTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(
             username='ana@example.com',
@@ -67,21 +67,20 @@ class AgreedItineraryDayTests(TestCase):
         self.client.force_login(self.user)
         self.url = reverse('web:itinerary', args=[self.trip.slug])
 
-    def test_day_link_selects_that_days_activities(self):
-        response = self.client.get(self.url, {'day': '2027-04-13'})
+    def test_all_days_and_activities_are_visible_without_day_tabs(self):
+        response = self.client.get(self.url)
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
-            [entry['title'] for entry in response.context['itinerary']['entries']],
-            ['Second day activity'],
+            [
+                (day['title'], [entry['title'] for entry in day['entries']])
+                for day in response.context['itinerary']['days']
+            ],
+            [
+                ('Monday, April 12', ['First day activity']),
+                ('Tuesday, April 13', ['Second day activity']),
+            ],
         )
-        self.assertContains(response, 'href="?day=2027-04-13" aria-current="date"')
-        self.assertNotContains(response, 'First day activity')
-
-    def test_invalid_day_defaults_to_first_day(self):
-        response = self.client.get(self.url, {'day': 'not-a-day'})
-
-        self.assertEqual(
-            [entry['title'] for entry in response.context['itinerary']['entries']],
-            ['First day activity'],
-        )
+        self.assertContains(response, 'First day activity')
+        self.assertContains(response, 'Second day activity')
+        self.assertNotContains(response, 'href="?day=')

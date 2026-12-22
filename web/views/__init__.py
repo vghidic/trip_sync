@@ -10,11 +10,13 @@ from .collaboration import (
     share_view,
 )
 from .decisions import (
+    choose_accommodation,
     choose_destination,
     close_vote,
     decision,
     decisions,
     itinerary_build,
+    set_final_transfers,
     styleguide,
 )
 from .proposals import (
@@ -45,7 +47,9 @@ __all__ = [
     'proposal_delete',
     'proposal_review',
     'close_vote',
+    'choose_accommodation',
     'choose_destination',
+    'set_final_transfers',
     'itinerary_build',
     'join',
     'join_expired',

@@ -21,7 +21,12 @@ from ..db_context import (
     trip_context,
     user_initials,
 )
-from ..forms import ActivityRatingForm, DestinationVoteForm, PickOneVoteForm
+from ..forms import (
+    ActivityRatingForm,
+    DestinationVoteForm,
+    FinalTransferSelectionForm,
+    PickOneVoteForm,
+)
 from ..proposal_kinds import (
     KINDS,
     VISIBLE_STATUSES,
@@ -149,6 +154,50 @@ def _settle_destination(request, trip):
         )
 
 
+def _accommodation_leaders(trip):
+    if trip.final_destination_id is None:
+        return [], 0
+
+    stays = list(
+        votable(KINDS['accommodation'], trip)
+        .filter(destination_id=trip.final_destination_id)
+        .annotate(vote_count=Count('votes'))
+        .order_by('pk')
+    )
+    if not stays:
+        return [], 0
+    most_votes = max(stay.vote_count for stay in stays)
+    return (
+        [stay for stay in stays if stay.vote_count == most_votes],
+        sum(stay.vote_count for stay in stays),
+    )
+
+
+def _settle_accommodation(request, trip):
+    if (
+        trip.voting_closed_at is None
+        or trip.final_destination_id is None
+        or trip.final_accommodation_id is not None
+    ):
+        return
+
+    leaders, total_votes = _accommodation_leaders(trip)
+    if len(leaders) == 1 and total_votes:
+        trip.final_accommodation = leaders[0]
+        trip.save(update_fields=['final_accommodation', 'updated_at'])
+        messages.success(
+            request,
+            f'{leaders[0].name} has the most stay votes and is the final accommodation.',
+        )
+    elif leaders:
+        message = (
+            'No stay votes were cast. Choose the final accommodation.'
+            if not total_votes
+            else 'Stay votes are tied. Choose the final accommodation.'
+        )
+        messages.info(request, message)
+
+
 def _destination_options(trip, user, organizer_view):
     leader_ids = (
         {destination.pk for destination in _leading_destinations(trip)}
@@ -209,6 +258,7 @@ def _activity_options(trip, user, organizer_view):
 
 def _pick_one_options(trip, user, organizer_view, kind):
     options = []
+    final_ids = kind.final_ids(trip)
     for proposal in votable(kind, trip).select_related(
         'destination',
     ).prefetch_related('votes__user'):
@@ -220,7 +270,7 @@ def _pick_one_options(trip, user, organizer_view, kind):
             'blurb': proposal.description,
             'votes': len(votes),
             'is_mine': any(v.user_id == user.pk for v in votes),
-            'is_final': kind.is_final(trip, proposal),
+            'is_final': proposal.pk in final_ids,
             'ballots': [_name(v.user) for v in votes] if organizer_view else [],
             'voter_ids': {v.user_id for v in votes},
         })
@@ -279,6 +329,40 @@ def decision(request, slug, decision_slug):
             and trip.final_destination_id is None
         ),
     })
+    if decision_slug == 'stay':
+        accommodation_leaders, total_stay_votes = _accommodation_leaders(trip)
+        context.update({
+            'can_choose_accommodation': (
+                organizer_view
+                and trip.voting_closed_at is not None
+                and trip.final_destination_id is not None
+                and trip.final_accommodation_id is None
+                and bool(accommodation_leaders)
+            ),
+            'accommodation_leaders': accommodation_leaders,
+            'accommodation_leader_ids': {
+                stay.pk for stay in accommodation_leaders
+            },
+            'accommodation_total_votes': total_stay_votes,
+        })
+    elif decision_slug == 'transfers':
+        transfer_form = FinalTransferSelectionForm(trip=trip)
+        context.update({
+            'can_manage_final_transfers': (
+                organizer_view
+                and trip.voting_closed_at is not None
+                and trip.final_destination_id is not None
+            ),
+            'final_transfer_option_ids': set(
+                transfer_form.fields['transfers'].queryset.values_list(
+                    'pk',
+                    flat=True,
+                )
+            ),
+            'final_transfer_ids': set(
+                trip.final_transfers.values_list('pk', flat=True)
+            ),
+        })
     template = (
         decision_slug if decision_slug in ('destination', 'activities') else 'choice'
     )
@@ -351,6 +435,14 @@ def decisions(request, slug):
         kind.for_trip(trip).filter(status=ProposalStatus.PROPOSED).count()
         for kind in KINDS.values()
     )
+    final_stays, _ = _accommodation_leaders(trip)
+    has_final_transfer_options = bool(
+        trip.voting_closed_at
+        and trip.final_destination_id
+        and votable(KINDS['transfer'], trip)
+        .filter(destination_id=trip.final_destination_id)
+        .exists()
+    )
     context = _shell_for_trip('decisions', trip)
     context.update({
         'nav_section': 'trips',
@@ -363,6 +455,14 @@ def decisions(request, slug):
         'is_organizer': request.user.pk == trip.organizer_id,
         'voting_closed': trip.voting_closed_at is not None,
         'has_final_destination': trip.final_destination_id is not None,
+        'can_choose_final_accommodation': (
+            trip.voting_closed_at is not None
+            and trip.final_destination_id is not None
+            and trip.final_accommodation_id is None
+            and bool(final_stays)
+        ),
+        'can_manage_final_transfers': has_final_transfer_options,
+        'has_final_transfers': trip.final_transfers.exists(),
         'trip_progress': _segments(
             trip_data['decisions_settled'],
             trip_data['decisions_total'],
@@ -388,6 +488,7 @@ def close_vote(request, slug, decision_slug):
         else:
             messages.info(request, 'Voting was already closed for this trip.')
         _settle_destination(request, trip)
+        _settle_accommodation(request, trip)
         return redirect('web:decisions', slug=slug)
 
     approved = ProposalStatus.APPROVED
@@ -457,11 +558,74 @@ def choose_destination(request, slug):
 
     trip.final_destination = destination
     trip.save(update_fields=['final_destination', 'updated_at'])
+    _settle_accommodation(request, trip)
     messages.success(
         request,
         f'{destination.city} is the final destination. You can build the itinerary now.',
     )
     return redirect('planner:itinerary', slug=slug)
+
+
+@require_POST
+def choose_accommodation(request, slug):
+    trip = _trip_for_member(slug, request.user)
+    decision_url = redirect(
+        'web:decision',
+        slug=slug,
+        decision_slug='stay',
+    )
+    if trip.organizer_id != request.user.pk:
+        raise Http404('Only the organizer can choose the final accommodation.')
+    if trip.voting_closed_at is None:
+        messages.error(request, 'Close voting before choosing the final accommodation.')
+        return decision_url
+    if trip.final_accommodation_id is not None:
+        messages.info(request, 'The final accommodation has already been chosen.')
+        return decision_url
+
+    leaders, _ = _accommodation_leaders(trip)
+    pk = request.POST.get('accommodation', '')
+    if not pk.isdigit():
+        raise Http404('Unknown accommodation')
+    accommodation = next((stay for stay in leaders if stay.pk == int(pk)), None)
+    if accommodation is None:
+        messages.error(
+            request,
+            'Choose one of the most-voted stays, or an approved stay when there are no votes.',
+        )
+        return decision_url
+
+    trip.final_accommodation = accommodation
+    trip.save(update_fields=['final_accommodation', 'updated_at'])
+    messages.success(request, f'{accommodation.name} is the final accommodation.')
+    return decision_url
+
+
+@require_POST
+def set_final_transfers(request, slug):
+    trip = _trip_for_member(slug, request.user)
+    decision_url = redirect(
+        'web:decision',
+        slug=slug,
+        decision_slug='transfers',
+    )
+    if trip.organizer_id != request.user.pk:
+        raise Http404('Only the organizer can choose final transfers.')
+    if trip.voting_closed_at is None:
+        messages.error(request, 'Close voting before choosing final transfers.')
+        return decision_url
+    if trip.final_destination_id is None:
+        messages.error(request, 'Choose the final destination before final transfers.')
+        return decision_url
+
+    form = FinalTransferSelectionForm(request.POST, trip=trip)
+    if not form.is_valid():
+        messages.error(request, 'Choose only approved transfers for the final destination.')
+        return decision_url
+
+    trip.final_transfers.set(form.cleaned_data['transfers'])
+    messages.success(request, 'Final transfers have been updated.')
+    return decision_url
 
 
 def itinerary_build(request, slug):

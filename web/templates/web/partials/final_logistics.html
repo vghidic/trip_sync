@@ -1,0 +1,79 @@
+{% if logistics.accommodation or logistics.transfers %}
+  <section class="itinerary-logistics" aria-labelledby="final-logistics-title">
+    <header class="itinerary-logistics__header">
+      <div>
+        <p class="eyebrow">Trip essentials</p>
+        <h2 class="itinerary-logistics__title" id="final-logistics-title">
+          Stay &amp; getting around
+        </h2>
+        <p class="itinerary-logistics__lede">
+          Your confirmed accommodation and transfers.
+        </p>
+      </div>
+      <span class="badge badge--ok">
+        <svg class="icon icon--sm" aria-hidden="true"><use href="#i-check-circle"></use></svg>
+        Finalized
+      </span>
+    </header>
+
+    <div class="itinerary-logistics__grid">
+      {% if logistics.accommodation %}
+        <article class="itinerary-logistics__item">
+          <div class="itinerary-logistics__item-head">
+            <span class="itinerary-logistics__icon">
+              <svg class="icon" aria-hidden="true"><use href="#i-bed"></use></svg>
+            </span>
+            <p class="eyebrow">Accommodation</p>
+          </div>
+          <h3 class="itinerary-logistics__item-title">
+            {{ logistics.accommodation.name }}
+          </h3>
+          {% if logistics.accommodation.address %}
+            <p class="itinerary-logistics__detail">
+              <svg class="icon icon--sm" aria-hidden="true"><use href="#i-pin"></use></svg>
+              {{ logistics.accommodation.address }}
+            </p>
+          {% endif %}
+          {% if logistics.accommodation.description %}
+            <p class="itinerary-logistics__description">
+              {{ logistics.accommodation.description }}
+            </p>
+          {% endif %}
+          {% if logistics.accommodation.cost %}
+            <div class="itinerary-logistics__footer">
+              <span class="badge badge--soft">{{ logistics.accommodation.cost }}</span>
+            </div>
+          {% endif %}
+        </article>
+      {% endif %}
+
+      {% for transfer in logistics.transfers %}
+        <article class="itinerary-logistics__item">
+          <div class="itinerary-logistics__item-head">
+            <span class="itinerary-logistics__icon">
+              <svg class="icon" aria-hidden="true"><use href="#i-train"></use></svg>
+            </span>
+            <p class="eyebrow">Transfer</p>
+          </div>
+          <h3 class="itinerary-logistics__item-title">{{ transfer.name }}</h3>
+          {% if transfer.route %}
+            <p class="itinerary-logistics__route">{{ transfer.route }}</p>
+          {% endif %}
+          {% if transfer.description %}
+            <p class="itinerary-logistics__description">{{ transfer.description }}</p>
+          {% endif %}
+          {% if transfer.duration or transfer.cost %}
+            <div class="itinerary-logistics__footer">
+              {% if transfer.duration %}
+                <span class="badge">{{ transfer.duration }}</span>
+              {% endif %}
+              {% if transfer.cost %}
+                <span class="badge badge--soft">{{ transfer.cost }}</span>
+              {% endif %}
+            </div>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}

@@ -52,10 +52,8 @@ class Trip(models.Model):
         blank=True,
         related_name='final_for_trips',
     )
-    final_transfer = models.ForeignKey(
+    final_transfers = models.ManyToManyField(
         'TransferProposal',
-        on_delete=models.SET_NULL,
-        null=True,
         blank=True,
         related_name='final_for_trips',
     )
@@ -98,18 +96,26 @@ class Trip(models.Model):
                 errors['final_accommodation'] = (
                     'Final accommodation must belong to the final destination.'
                 )
-        if self.final_transfer_id:
-            if not self.final_transfer.destination_id:
-                errors['final_transfer'] = 'Final transfer must belong to a destination.'
-            elif self.final_transfer.destination.trip_id != self.pk:
-                errors['final_transfer'] = 'Final transfer must belong to this trip.'
-            elif (
-                self.final_destination_id
-                and self.final_transfer.destination_id != self.final_destination_id
-            ):
-                errors['final_transfer'] = (
-                    'Final transfer must belong to the final destination.'
-                )
+        if self.pk:
+            for transfer in self.final_transfers.select_related('destination'):
+                if not transfer.destination_id:
+                    errors['final_transfers'] = (
+                        'Every final transfer must belong to a destination.'
+                    )
+                    break
+                if transfer.trip_id != self.pk or transfer.destination.trip_id != self.pk:
+                    errors['final_transfers'] = (
+                        'Final transfers must belong to this trip.'
+                    )
+                    break
+                if (
+                    self.final_destination_id
+                    and transfer.destination_id != self.final_destination_id
+                ):
+                    errors['final_transfers'] = (
+                        'Final transfers must belong to the final destination.'
+                    )
+                    break
         if errors:
             raise ValidationError(errors)
 

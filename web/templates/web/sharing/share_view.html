@@ -35,6 +35,8 @@ R-06 keeps them out of this page.
       </p>
     </header>
 
+    {% include "web/partials/final_logistics.html" with logistics=shared.logistics %}
+
     {% for day in shared.days %}
       <section class="share-view__day">
         <div class="share-view__day-head">

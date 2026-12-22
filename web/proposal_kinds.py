@@ -43,6 +43,7 @@ class ProposalKind:
     votes_attr: str      # reverse accessor for its votes or scores
     decision_slug: str   # the voting page for this kind
     final_field: str = ''  # Trip field that may point at a chosen proposal
+    final_many: bool = False
 
     def for_trip(self, trip):
         return self.model.objects.filter(**{self.trip_lookup: trip})
@@ -63,7 +64,15 @@ class ProposalKind:
         return getattr(proposal, self.votes_attr)
 
     def is_final(self, trip, proposal):
-        return bool(self.final_field) and getattr(trip, f'{self.final_field}_id') == proposal.pk
+        return proposal.pk in self.final_ids(trip)
+
+    def final_ids(self, trip):
+        if not self.final_field:
+            return set()
+        if self.final_many:
+            return set(getattr(trip, self.final_field).values_list('pk', flat=True))
+        final_id = getattr(trip, f'{self.final_field}_id')
+        return {final_id} if final_id is not None else set()
 
     def meta(self, proposal, trip):
         """One line of facts under the title."""
@@ -141,7 +150,8 @@ KINDS = {
             trip_lookup='trip',
             votes_attr='votes',
             decision_slug='transfers',
-            final_field='final_transfer',
+            final_field='final_transfers',
+            final_many=True,
         ),
     ]
 }

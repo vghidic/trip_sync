@@ -117,6 +117,18 @@
                 <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
               </a>
             {% else %}
+              {% if can_choose_final_accommodation %}
+                <a class="btn btn--ghost btn--spread" href="{% url 'web:decision' trip.slug 'stay' %}">
+                  Choose final accommodation
+                  <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+                </a>
+              {% endif %}
+              {% if can_manage_final_transfers %}
+                <a class="btn btn--ghost btn--spread" href="{% url 'web:decision' trip.slug 'transfers' %}">
+                  {% if has_final_transfers %}Manage final transfers{% else %}Choose final transfers{% endif %}
+                  <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+                </a>
+              {% endif %}
               <a class="btn btn--spread" href="{% url 'planner:itinerary' trip.slug %}">
                 Build the itinerary
                 <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>

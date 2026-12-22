@@ -1,5 +1,107 @@
 /* Itinerary screen. */
 
+.itinerary-logistics {
+    margin-bottom: var(--s-8);
+}
+
+.itinerary-logistics__header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--s-4);
+    padding-bottom: var(--s-4);
+    margin-bottom: var(--s-5);
+    border-bottom: var(--border);
+}
+
+.itinerary-logistics__title {
+    margin-top: var(--s-1);
+    font-size: var(--t-display-m);
+}
+
+.itinerary-logistics__lede {
+    margin-top: var(--s-2);
+    color: var(--c-muted);
+    font-size: var(--t-sm);
+}
+
+.itinerary-logistics__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: var(--s-4);
+}
+
+.itinerary-logistics__item {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: var(--s-5);
+    background: var(--c-surface);
+    border: var(--border);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-sm);
+}
+
+.itinerary-logistics__item-head {
+    display: flex;
+    align-items: center;
+    gap: var(--s-3);
+    margin-bottom: var(--s-4);
+}
+
+.itinerary-logistics__icon {
+    display: grid;
+    width: 40px;
+    height: 40px;
+    flex: none;
+    place-items: center;
+    border-radius: var(--r-md);
+    background: var(--c-primary-soft);
+    color: var(--c-primary);
+}
+
+.itinerary-logistics__icon .icon {
+    width: 20px;
+    height: 20px;
+}
+
+.itinerary-logistics__item-title {
+    font-size: var(--t-display-s);
+}
+
+.itinerary-logistics__detail,
+.itinerary-logistics__route {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--s-2);
+    margin-top: var(--s-2);
+    color: var(--c-body);
+    font-size: var(--t-sm);
+    line-height: var(--lh-snug);
+}
+
+.itinerary-logistics__detail .icon {
+    flex: none;
+    margin-top: 1px;
+    color: var(--c-muted);
+}
+
+.itinerary-logistics__description {
+    margin-top: var(--s-3);
+    color: var(--c-muted);
+    font-size: var(--t-sm);
+    line-height: var(--lh-normal);
+}
+
+.itinerary-logistics__footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2);
+    margin-top: auto;
+    padding-top: var(--s-5);
+}
+
 .itinerary__ideas-head {
     display: flex;
     align-items: baseline;
@@ -27,4 +129,27 @@
 
 .itinerary__nudge {
     margin-top: var(--s-5);
+}
+
+.itinerary__day + .itinerary__day {
+    margin-top: var(--s-8);
+    padding-top: var(--s-5);
+    border-top: var(--border);
+}
+
+.itinerary__day-note {
+    margin-top: var(--s-1);
+    color: var(--c-muted);
+    font-size: var(--t-xs);
+}
+
+@media (max-width: 600px) {
+    .itinerary-logistics__header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .itinerary-logistics__grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }

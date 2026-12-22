@@ -143,7 +143,7 @@ Prioritate: **M** = Must, **S** = Should, **C** = Could.
 | FR-16 | Participantul își poate modifica votul, scorul sau opțiunea de cazare/transfer înainte de închiderea votării. | S          |
 | FR-17 | Membrii văd rezultatele agregate; Organizatorul poate vedea toate buletinele individuale. | S          |
 | FR-18 | Organizatorul poate închide votarea pentru destinații, activități, cazări și transferuri. | C          |
-| FR-23 | Participantul poate alege câte o cazare și un transfer per destinație.  | S          |
+| FR-30 | La destinația finală, cazarea cu cele mai multe voturi devine finală; organizatorul rezolvă egalitatea/lipsa voturilor și selectează unul sau mai multe transferuri aprobate. | S |
 
 ### 6.5 Algoritm de selecție
 
