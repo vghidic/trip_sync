@@ -340,6 +340,9 @@ def decision(request, slug, decision_slug):
                 and bool(accommodation_leaders)
             ),
             'accommodation_leaders': accommodation_leaders,
+            'accommodation_leader_ids': {
+                stay.pk for stay in accommodation_leaders
+            },
             'accommodation_total_votes': total_stay_votes,
         })
     elif decision_slug == 'transfers':
@@ -350,9 +353,10 @@ def decision(request, slug, decision_slug):
                 and trip.voting_closed_at is not None
                 and trip.final_destination_id is not None
             ),
-            'final_transfer_options': list(
-                transfer_form.fields['transfers'].queryset.annotate(
-                    vote_count=Count('votes'),
+            'final_transfer_option_ids': set(
+                transfer_form.fields['transfers'].queryset.values_list(
+                    'pk',
+                    flat=True,
                 )
             ),
             'final_transfer_ids': set(
@@ -431,6 +435,14 @@ def decisions(request, slug):
         kind.for_trip(trip).filter(status=ProposalStatus.PROPOSED).count()
         for kind in KINDS.values()
     )
+    final_stays, _ = _accommodation_leaders(trip)
+    has_final_transfer_options = bool(
+        trip.voting_closed_at
+        and trip.final_destination_id
+        and votable(KINDS['transfer'], trip)
+        .filter(destination_id=trip.final_destination_id)
+        .exists()
+    )
     context = _shell_for_trip('decisions', trip)
     context.update({
         'nav_section': 'trips',
@@ -443,6 +455,14 @@ def decisions(request, slug):
         'is_organizer': request.user.pk == trip.organizer_id,
         'voting_closed': trip.voting_closed_at is not None,
         'has_final_destination': trip.final_destination_id is not None,
+        'can_choose_final_accommodation': (
+            trip.voting_closed_at is not None
+            and trip.final_destination_id is not None
+            and trip.final_accommodation_id is None
+            and bool(final_stays)
+        ),
+        'can_manage_final_transfers': has_final_transfer_options,
+        'has_final_transfers': trip.final_transfers.exists(),
         'trip_progress': _segments(
             trip_data['decisions_settled'],
             trip_data['decisions_total'],

@@ -33,84 +33,25 @@ Voting on stays and transfers: each member backs one approved option per destina
     </div>
   {% endif %}
 
-  {% if can_choose_accommodation %}
-    <section class="card flow-lg">
-      <div>
-        <h2>Choose the final stay</h2>
-        <p class="field__hint">
-          {% if accommodation_total_votes %}
-            The top stays are tied. Choose one for {{ trip.destination }}.
-          {% else %}
-            No stay votes were cast. Choose an approved stay for {{ trip.destination }}.
-          {% endif %}
-        </p>
-      </div>
-      <div class="decision__options">
-        {% for stay in accommodation_leaders %}
-          <article class="option">
-            <div class="option__body">
-              <h3 class="option__title">{{ stay.name }}</h3>
-              {% if stay.address %}<p class="option__meta">{{ stay.address }}</p>{% endif %}
-              <p class="option__meta">
-                {{ stay.estimated_cost }} {{ trip.currency }} ·
-                {{ stay.vote_count }} vote{{ stay.vote_count|pluralize }}
-              </p>
-            </div>
-            <div class="option__actions">
-              <form method="post" action="{% url 'web:choose_accommodation' trip.slug %}">
-                {% csrf_token %}
-                <input type="hidden" name="accommodation" value="{{ stay.pk }}">
-                <button class="btn btn--sm" type="submit">Choose final stay</button>
-              </form>
-            </div>
-          </article>
-        {% endfor %}
-      </div>
-    </section>
-  {% endif %}
-
-  {% if can_manage_final_transfers %}
-    <section class="card flow-lg">
-      <div>
-        <h2>Choose final transfers</h2>
-        <p class="field__hint">
-          Select any number of approved transfers for {{ trip.destination }}.
-          Votes are shown as a reference; these choices do not change activity selection.
-        </p>
-      </div>
-      <form method="post" action="{% url 'web:set_final_transfers' trip.slug %}">
-        {% csrf_token %}
-        <fieldset class="fieldset flow-lg">
-          <legend class="fieldset__legend">Included in the final itinerary</legend>
-          {% for transfer in final_transfer_options %}
-            <label class="check">
-              <input type="checkbox" name="transfers" value="{{ transfer.pk }}"
-                     {% if transfer.pk in final_transfer_ids %}checked{% endif %}>
-              <span class="check__face">
-                <span class="check__box">
-                  <svg class="icon icon--sm" aria-hidden="true"><use href="#i-check"></use></svg>
-                </span>
-                <span class="check__body">
-                  <span class="check__name">{{ transfer.name }}</span>
-                  <span class="check__meta">
-                    {% if transfer.route %}{{ transfer.route }} · {% endif %}
-                    {{ transfer.estimated_cost }} {{ trip.currency }} ·
-                    {{ transfer.vote_count }} vote{{ transfer.vote_count|pluralize }}
-                  </span>
-                </span>
-              </span>
-            </label>
-          {% empty %}
-            <p class="field__hint">No approved transfers are available for this destination.</p>
-          {% endfor %}
-        </fieldset>
-        <button class="btn" type="submit">Save final transfers</button>
-      </form>
-    </section>
-  {% endif %}
-
   <div class="split">
     <div>
+      {% if can_choose_accommodation %}
+        <p class="field__hint decision__footnote">
+          {% if accommodation_total_votes %}
+            The top stays are tied. Choose one from the cards below.
+          {% else %}
+            No stay votes were cast. Choose any approved stay from the cards below.
+          {% endif %}
+        </p>
+      {% endif %}
+      {% if can_manage_final_transfers %}
+        <form method="post" action="{% url 'web:set_final_transfers' trip.slug %}">
+          {% csrf_token %}
+          <p class="field__hint decision__footnote">
+            Select any number of approved transfers below, then save your choices.
+            Votes do not affect activity selection.
+          </p>
+      {% endif %}
       <div class="decision__options">
         {% for option in decision.options %}
           <article class="option{% if option.is_mine %} is-selected{% endif %}">
@@ -134,7 +75,26 @@ Voting on stays and transfers: each member backs one approved option per destina
               {% endif %}
             </div>
             <div class="option__actions">
-              {% if voting_closed %}
+              {% if can_choose_accommodation and option.id in accommodation_leader_ids %}
+                <form method="post" action="{% url 'web:choose_accommodation' trip.slug %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="accommodation" value="{{ option.id }}">
+                  <button class="btn btn--sm" type="submit">Choose final stay</button>
+                </form>
+              {% elif can_manage_final_transfers and option.id in final_transfer_option_ids %}
+                <label class="check">
+                  <input type="checkbox" name="transfers" value="{{ option.id }}"
+                         {% if option.id in final_transfer_ids %}checked{% endif %}>
+                  <span class="check__face">
+                    <span class="check__box">
+                      <svg class="icon icon--sm" aria-hidden="true"><use href="#i-check"></use></svg>
+                    </span>
+                    <span class="check__body">
+                      <span class="check__name">Include in final transfers</span>
+                    </span>
+                  </span>
+                </label>
+              {% elif voting_closed %}
                 <span class="badge">Voting closed</span>
               {% else %}
                 <form method="post" action="">
@@ -154,6 +114,10 @@ Voting on stays and transfers: each member backs one approved option per destina
           </p>
         {% endfor %}
       </div>
+      {% if can_manage_final_transfers %}
+        <button class="btn decision__footnote" type="submit">Save final transfers</button>
+        </form>
+      {% endif %}
     </div>
 
     <aside class="split__rail">

@@ -152,6 +152,38 @@ class FinalLogisticsSelectionTests(TestCase):
         )
         self.assertTrue(response.context['can_choose_accommodation'])
         self.assertEqual(len(response.context['accommodation_leaders']), 2)
+        self.assertEqual(
+            response.content.decode().count('Choose final stay'),
+            2,
+        )
+        self.assertNotContains(response, 'Choose the final stay')
+
+    def test_organizer_menu_links_to_final_stay_and_transfer_choices(self):
+        decisions_url = reverse('web:decisions', args=[self.trip.slug])
+        response = self.client.get(decisions_url)
+        self.assertNotContains(response, 'Choose final accommodation')
+        self.assertNotContains(response, 'Choose final transfers')
+
+        self.close_voting()
+        response = self.client.get(decisions_url)
+
+        self.assertContains(response, reverse(
+            'web:decision',
+            args=[self.trip.slug, 'stay'],
+        ))
+        self.assertContains(response, 'Choose final accommodation')
+        self.assertContains(response, reverse(
+            'web:decision',
+            args=[self.trip.slug, 'transfers'],
+        ))
+        self.assertContains(response, 'Choose final transfers')
+
+        member = self.make_member('member@example.com')
+        self.client.force_login(member)
+        member_response = self.client.get(decisions_url)
+        self.assertNotContains(member_response, 'Organizer only')
+        self.assertNotContains(member_response, 'Choose final accommodation')
+        self.assertNotContains(member_response, 'Choose final transfers')
 
     def test_organizer_can_select_multiple_approved_final_destination_transfers(self):
         transfer_url = reverse('web:set_final_transfers', args=[self.trip.slug])
@@ -167,6 +199,16 @@ class FinalLogisticsSelectionTests(TestCase):
         self.assertFalse(self.trip.final_transfers.exists())
 
         self.close_voting()
+        selection_response = self.client.get(
+            reverse('web:decision', args=[self.trip.slug, 'transfers']),
+        )
+        for transfer in (self.transfer_one, self.transfer_two):
+            self.assertContains(
+                selection_response,
+                f'name="transfers" value="{transfer.pk}"',
+            )
+        self.assertContains(selection_response, 'Save final transfers')
+
         response = self.client.post(
             transfer_url,
             {'transfers': [self.transfer_one.pk, self.transfer_two.pk]},
