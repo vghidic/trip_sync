@@ -4,6 +4,9 @@
 
 ### Added
 
+- Partajarea funcțională a itinerariului aprobat prin link read-only:
+  copierea URL-ului complet, revocarea linkului, înlocuirea lui cu un token nou
+  și afișarea tuturor zilelor fără date private.
 - Algoritm exact de generare a itinerariului în aplicația `planner`:
   - calculează media scorurilor activităților;
   - maximizează scorul total fără suprapuneri;

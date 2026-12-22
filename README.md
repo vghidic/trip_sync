@@ -137,6 +137,10 @@ Balances sunt calculate din `Expense` și `ExpenseShare`. Itinerarul este citit 
 `Itinerary` și `ItineraryItem`, iar constrângerile active din `ItineraryConstraint`.
 Un link read-only nou se generează prin ecranul de share. Tokenul brut este afișat
 o singură dată la creare și este stocat în baza de date doar sub formă de hash.
+Ecranul permite copierea URL-ului complet și revocarea linkului; generarea unuia
+nou revocă automat linkul anterior. Se poate partaja doar un itinerar aprobat,
+iar vizitatorul vede activitățile pe toate zilele, fără voturi, cheltuieli,
+costuri sau date personale.
 
 Rute:
 

@@ -2,15 +2,24 @@
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required
+from django.db import transaction
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 
-from trips.models import ReadOnlyShareLink, TripInvitation, TripParticipant
+from trips.models import (
+    Itinerary,
+    ReadOnlyShareLink,
+    Trip,
+    TripInvitation,
+    TripParticipant,
+)
 
 from ..db_context import (
     create_share_token,
-    itinerary_context,
+    short_date,
     token_hash,
     trip_context,
     user_initials,
@@ -153,11 +162,102 @@ def join_welcome(request, token):
     )
 
 
+def _approved_itinerary(trip):
+    if trip.final_destination_id is None:
+        return None
+    itinerary = Itinerary.objects.filter(
+        destination_id=trip.final_destination_id,
+        approved_at__isnull=False,
+    ).first()
+    if itinerary is None or not itinerary.items.exists():
+        return None
+    return itinerary
+
+
+def _active_share_link(trip):
+    return (
+        ReadOnlyShareLink.objects.filter(trip=trip, revoked_at__isnull=True)
+        .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now()))
+        .order_by('-created_at')
+        .first()
+    )
+
+
+def _shared_itinerary(trip, itinerary):
+    entries_by_day = {}
+    for item in itinerary.items.select_related('activity').order_by('start_at', 'position'):
+        start = timezone.localtime(item.start_at)
+        entries_by_day.setdefault(start.date(), []).append({
+            'time': start.strftime('%H:%M'),
+            'title': item.activity.name,
+            'place': item.activity.description,
+            'icon': 'pin',
+        })
+
+    days = [
+        {
+            'title': day.strftime('%A, %B ') + str(day.day),
+            'note': f'{len(entries)} plans',
+            'entries': entries,
+        }
+        for day, entries in sorted(entries_by_day.items())
+    ]
+    return {
+        'destination': trip.final_destination.city,
+        'country': trip.final_destination.country,
+        'dates': (
+            f'{short_date(trip.departure_date)}–{trip.return_date.day}, '
+            f'{trip.return_date.year}'
+        ),
+        'summary': f'{(trip.return_date - trip.departure_date).days} nights',
+        'photo': trip.final_destination.city.lower(),
+        'days': days,
+        'foot': 'This read-only link shows the approved itinerary only.',
+    }
+
+
 def share_manage(request, slug):
     """Make, inspect or revoke the read-only link (FR-09, NFR-02)."""
     trip = _trip_for_member(slug, request.user)
-    token = (
-        create_share_token(trip, trip.organizer) if request.method == 'POST' else None
+    token = ''
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        if action == 'new_link':
+            with transaction.atomic():
+                trip = Trip.objects.select_for_update().get(pk=trip.pk)
+                if _approved_itinerary(trip) is None:
+                    messages.error(
+                        request,
+                        'Approve an itinerary with at least one activity before sharing it.',
+                    )
+                else:
+                    ReadOnlyShareLink.objects.filter(
+                        trip=trip,
+                        revoked_at__isnull=True,
+                    ).update(revoked_at=timezone.now())
+                    token = create_share_token(trip, request.user)
+                    messages.success(request, 'Your read-only link is ready to copy.')
+        elif action == 'revoke':
+            with transaction.atomic():
+                trip = Trip.objects.select_for_update().get(pk=trip.pk)
+                revoked = ReadOnlyShareLink.objects.filter(
+                    trip=trip,
+                    revoked_at__isnull=True,
+                ).update(revoked_at=timezone.now())
+            if revoked:
+                messages.success(request, 'The read-only link has been revoked.')
+            else:
+                messages.info(request, 'There is no active read-only link to revoke.')
+        else:
+            messages.error(request, 'Choose a valid link action.')
+
+    active_link = _active_share_link(trip)
+    can_share = _approved_itinerary(trip) is not None
+    link = (
+        request.build_absolute_uri(
+            reverse('web:share_view', args=[token]),
+        )
+        if token else ''
     )
     context = _shell_for_trip('itinerary', trip)
     context.update(
@@ -166,13 +266,24 @@ def share_manage(request, slug):
             'share': {
                 'title': 'Share the itinerary',
                 'lede': 'A read-only view for anyone with the link.',
-                'token': token or '',
-                'link': f'/share/{token}/' if token else '',
-                'created': 'Created just now' if token else 'No new link generated',
-                'views': 'Read-only access',
+                'token': token,
+                'link': link,
+                'active': active_link is not None,
+                'can_share': can_share,
+                'created': (
+                    'Created just now' if token
+                    else (
+                        f'Created {timezone.localtime(active_link.created_at):%b %d, %Y}'
+                        if active_link else 'No active link'
+                    )
+                ),
+                'views': 'Active read-only link' if active_link else 'No active link',
                 'shown': ['Final destination', 'Approved itinerary'],
-                'hidden': ['Votes', 'Expenses'],
-                'revoke_note': 'The token is shown only once when the link is created.',
+                'hidden': ['Votes', 'Scores', 'Expenses', 'Balances', 'Costs', 'Personal details'],
+                'revoke_note': (
+                    'The raw token is shown only when it is created. If you leave '
+                    'without copying it, replace the link to get a new one.'
+                ),
             },
         }
     )
@@ -191,14 +302,14 @@ def share_view(request, token):
     )
     if link is None or not link.is_active:
         return redirect('web:share_expired')
+    itinerary = _approved_itinerary(link.trip)
+    if itinerary is None:
+        return redirect('web:share_expired')
     return render(
         request,
         'web/sharing/share_view.html',
         {
-            'shared': {
-                'trip': trip_context(link.trip),
-                'itinerary': itinerary_context(link.trip),
-            },
+            'shared': _shared_itinerary(link.trip, itinerary),
         },
     )
 
