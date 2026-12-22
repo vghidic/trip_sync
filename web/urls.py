@@ -46,8 +46,6 @@ urlpatterns = [
          views.proposal_delete, name='proposal_delete'),
     path('trips/<slug:slug>/decisions/proposals/<slug:kind>/<int:pk>/review/',
          views.proposal_review, name='proposal_review'),
-    path('trips/<slug:slug>/decisions/constraints/',
-         views.constraints, name='constraints'),
     path('trips/<slug:slug>/decisions/destination/choose/',
          views.choose_destination, name='choose_destination'),
     path('trips/<slug:slug>/decisions/<slug:decision_slug>/close/',

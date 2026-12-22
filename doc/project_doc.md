@@ -151,7 +151,7 @@ Prioritate: **M** = Must, **S** = Should, **C** = Could.
 | ----- | ----------------------------------------------------------------------------------------------------------------- | ---------- | ----- |
 | FR-19 | Sistemul calculează scorul de grup pentru fiecare activitate.                                                     | M          | Implementată |
 | FR-20 | Generarea setului optim de activități care maximizează scorul total în limita bugetului și a timpului disponibil. | M          | Implementată |
-| FR-21 | Organizatorul poate seta constrângeri: activități obligatorii, buget maxim pe zi/ săptămână.                      | C          | Parțial implementată: activități obligatorii, ore pe zi și buget pe zi; fără buget/săptămână |
+| FR-21 | Organizatorul poate seta activități obligatorii, ore disponibile pe zi și un buget maxim pe zi.                   | C          | Implementată |
 | FR-22 | Participantul poate vedea motivul includerii sau excluderii fiecărei activități.                                  | S          | Implementată |
 
 ### 6.6 Itinerar

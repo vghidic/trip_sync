@@ -12,7 +12,6 @@ from .collaboration import (
 from .decisions import (
     choose_destination,
     close_vote,
-    constraints,
     decision,
     decisions,
     itinerary_build,
@@ -47,7 +46,6 @@ __all__ = [
     'proposal_review',
     'close_vote',
     'choose_destination',
-    'constraints',
     'itinerary_build',
     'join',
     'join_expired',

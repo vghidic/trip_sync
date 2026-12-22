@@ -282,18 +282,6 @@ def balances_context(trip):
     ]
 
 
-def constraints_context(trip):
-    return [
-        {
-            'title': constraint.title,
-            'description': constraint.description,
-            'active': constraint.is_active,
-        }
-        for constraint in trip.itinerary_constraints.filter(is_active=True)
-    ]
-
-
-
 def create_share_token(trip, user):
     token = secrets.token_urlsafe(24)
     ReadOnlyShareLink.objects.create(

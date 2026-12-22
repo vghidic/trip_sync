@@ -134,7 +134,8 @@ Datele de domeniu sunt construite din modelele din aplicația `trips`; comanda
 `seed_demo_data` oferă datasetul mock folosit pentru dezvoltare.
 
 Balances sunt calculate din `Expense` și `ExpenseShare`. Itinerarul este citit din
-`Itinerary` și `ItineraryItem`, iar constrângerile active din `ItineraryConstraint`.
+`Itinerary` și `ItineraryItem`; configurarea generării (ore pe zi, plafon zilnic
+opțional și activități obligatorii) este păstrată în `ItineraryPlan`.
 Un link read-only nou se generează prin ecranul de share. Tokenul brut este afișat
 o singură dată la creare și este stocat în baza de date doar sub formă de hash.
 Ecranul permite copierea URL-ului complet și revocarea linkului; generarea unuia
@@ -164,7 +165,6 @@ Rute:
 | `/trips/lisbon/decisions/proposals/<tip>/<id>/edit/`   | Editare propunere proprie |
 | `/trips/lisbon/decisions/proposals/<tip>/<id>/delete/` | Ștergere propunere proprie |
 | `/trips/lisbon/decisions/activities/close/`    | Închidere votare (toate tipurile) |
-| `/trips/lisbon/decisions/constraints/`         | Constrangeri inainte de generare |
 | `/trips/lisbon/itinerary/plan/`               | Planificare și generare itinerar, cu motive |
 | `/trips/lisbon/decisions/destination/`         | Vot destinatie (da/nu)      |
 | `/trips/lisbon/decisions/activities/`          | Scoruri activitati (1-5)    |

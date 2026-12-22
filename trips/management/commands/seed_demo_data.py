@@ -16,7 +16,6 @@ from trips.models import (
     Expense,
     ExpenseShare,
     Itinerary,
-    ItineraryConstraint,
     ItineraryItem,
     ProposalStatus,
     ReadOnlyShareLink,
@@ -245,15 +244,6 @@ class Command(BaseCommand):
                     'reason': reason,
                 },
             )
-
-        ItineraryConstraint.objects.get_or_create(
-            trip=trip,
-            title='Keep Saturday evening free',
-            defaults={
-                'created_by': users['jules'],
-                'description': 'Leave the evening open for the agreed sunset sail.',
-            },
-        )
 
         expenses = [
             ('Casa do Pátio deposit', users['jules'], '444.00', '2027-05-22'),

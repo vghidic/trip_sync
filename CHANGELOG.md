@@ -36,7 +36,6 @@
 
 - Comanda idempotentă `uv run manage.py seed_demo_data` pentru datasetul mock
   comun al echipei.
-- Modelul `ItineraryConstraint` și migrarea `0004_itineraryconstraint`.
 - Calcularea balances din `Expense` și `ExpenseShare`.
 - Construirea contextului de itinerary din `Itinerary` și `ItineraryItem`.
 - Generarea de tokenuri read-only aleatorii, cu stocare hash-uită și afișare
@@ -124,6 +123,8 @@
 ### Removed
 
 - `web/demo_data.py`, care conținea dicționarele statice ale prototipului.
+- Modelul nefolosit `ItineraryConstraint` și pagina veche de constrângeri.
+  Configurarea generatorului rămâne în `ItineraryPlan`, cu buget maxim doar pe zi.
 
 ### Upgrade notes
 
