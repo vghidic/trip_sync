@@ -85,7 +85,27 @@ dacă a fost aleasă ca destinație finală; activitățile proprii ale autorulu
 șterg împreună cu ea.
 
 După închiderea votării nu se mai pot adăuga, edita, șterge sau revizui
-propuneri. Algoritmul de alegere a variantelor finale nu este încă implementat.
+propuneri.
+
+### Generarea itinerariului
+
+După ce votarea este închisă și organizatorul a ales destinația finală,
+pagina `/trips/<slug>/itinerary/plan/` generează itinerarul din activitățile
+aprobate ale acelei destinații.
+
+Organizatorul poate configura:
+
+- numărul de ore disponibile pentru activități într-o zi;
+- un buget maxim al activităților pe zi;
+- activitățile obligatorii, care trebuie incluse dacă respectă limitele.
+
+Algoritmul calculează media scorurilor 1–5 pentru fiecare activitate și
+selectează setul cu scorul maxim, fără suprapuneri, fără depășirea bugetului
+excursiei și fără depășirea limitelor de timp și buget pe zi. Activitățile
+nevalide, nevotate sau excluse sunt afișate cu motivul excluderii. Rezultatul
+este inițial un draft; doar organizatorul poate aproba itinerarul final.
+Momentan nu există o funcție de reordonare sau editare manuală a itemilor
+după generare.
 
 ### Membrii grupului
 
@@ -139,7 +159,7 @@ Rute:
 | `/trips/lisbon/decisions/proposals/<tip>/<id>/delete/` | Ștergere propunere proprie |
 | `/trips/lisbon/decisions/activities/close/`    | Închidere votare (toate tipurile) |
 | `/trips/lisbon/decisions/constraints/`         | Constrangeri inainte de generare |
-| `/trips/lisbon/itinerary/build/`               | Itinerar generat, cu motive      |
+| `/trips/lisbon/itinerary/plan/`               | Planificare și generare itinerar, cu motive |
 | `/trips/lisbon/decisions/destination/`         | Vot destinatie (da/nu)      |
 | `/trips/lisbon/decisions/activities/`          | Scoruri activitati (1-5)    |
 | `/trips/lisbon/decisions/stay/`                | Vot cazare (o singură alegere) |

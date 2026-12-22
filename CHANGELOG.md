@@ -4,6 +4,20 @@
 
 ### Added
 
+- Algoritm exact de generare a itinerariului în aplicația `planner`:
+  - calculează media scorurilor activităților;
+  - maximizează scorul total fără suprapuneri;
+  - respectă bugetul total al excursiei;
+  - respectă orele disponibile într-o zi;
+  - acceptă buget zilnic și activități obligatorii;
+  - afișează motivele pentru activitățile excluse;
+  - salvează rezultatul ca draft în `Itinerary` și `ItineraryItem`;
+  - permite organizatorului să aprobe itinerarul final.
+- Modelul `ItineraryPlan` pentru configurația algoritmului: ore pe zi,
+  buget zilnic, activități obligatorii, utilizatorul și timpul ultimei generări.
+- În `ItineraryPlan.excluded` se păstrează snapshot-ul explicațiilor pentru
+  activitățile excluse la ultima generare.
+- Teste dedicate pentru algoritm și pentru generatorul legat de Django.
 - Membrii grupului (SCRUM-11, 12, 13), în `web/views/members.py`:
   - **Alăturare:** un utilizator autentificat care deschide linkul de invitație
     vede un buton „Join” în loc de formularul de cont; un membru existent e

@@ -1,7 +1,16 @@
 # Schema bazei de date
 
-Schema reflectă modelele Django din aplicația `trips`. `USER` este tabela
-Django `auth_user`; câmpurile care se termină în `_id` sunt chei străine.
+Schema reflectă modelele Django din aplicațiile `trips` și `planner`. `USER`
+este tabela Django `auth_user`; câmpurile care se termină în `_id` sunt chei
+străine.
+
+Verificare efectuată la 22.12.2026 împotriva bazei PostgreSQL configurate în
+`trip_sync/settings.py`:
+
+- migrarea `trips.0005_proposal_rejection_reason` este aplicată;
+- migrarea `planner.0001_initial` este aplicată;
+- structura descrisă mai jos corespunde tabelelor și coloanelor din baza actuală;
+- în PostgreSQL, câmpurile JSON sunt stocate ca `jsonb`.
 
 ```mermaid
 erDiagram
@@ -145,6 +154,22 @@ erDiagram
         datetime created_at
         datetime updated_at
     }
+    ITINERARY_PLAN {
+        int id PK
+        int trip_id FK UK
+        int day_hours
+        decimal daily_budget
+        int generated_by_id FK
+        datetime generated_at
+        jsonb excluded
+        datetime created_at
+        datetime updated_at
+    }
+    ITINERARY_PLAN_PINNED {
+        int id PK
+        int itineraryplan_id FK
+        int activityproposal_id FK
+    }
     ITINERARY_CONSTRAINT {
         int id PK
         int trip_id FK
@@ -225,6 +250,10 @@ erDiagram
     USER o|--o{ ITINERARY : approves
     ITINERARY ||--o{ ITINERARY_ITEM : contains
     ACTIVITY_PROPOSAL ||--o{ ITINERARY_ITEM : scheduled
+    TRIP ||--o| ITINERARY_PLAN : configures
+    USER o|--o{ ITINERARY_PLAN : generates
+    ITINERARY_PLAN ||--o{ ITINERARY_PLAN_PINNED : pins
+    ACTIVITY_PROPOSAL ||--o{ ITINERARY_PLAN_PINNED : included_in
     TRIP ||--o{ ITINERARY_CONSTRAINT : defines
     USER ||--o{ ITINERARY_CONSTRAINT : creates
 
@@ -246,4 +275,15 @@ erDiagram
 Constrângerile de unicitate importante sunt: un participant per pereche
 `trip/user`, un vot per pereche propunere/utilizator, un scor per pereche
 activitate/utilizator, un share per pereche cheltuială/utilizator și un singur
-itinerar per destinație.
+itinerar per destinație. `ItineraryPlan` este unic per excursie, iar legătura
+dintre un plan și o activitate obligatorie este, de asemenea, unică.
+
+În PostgreSQL, entitățile nou adăugate au denumirile fizice:
+
+- `planner_itineraryplan`;
+- `planner_itineraryplan_pinned`;
+- câmpul JSON `excluded` este stocat ca `jsonb`.
+
+Câmpurile `rejection_reason` există pe `Destination`, `ActivityProposal`,
+`AccommodationProposal` și `TransferProposal`. Ele înregistrează motivul
+organizatorului atunci când o propunere este respinsă.

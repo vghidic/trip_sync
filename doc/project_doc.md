@@ -5,20 +5,47 @@
 | **Produs**        | TripSync - Planificator colaborativ de excursii                       |
 | **Product Owner** | Ghidic Vladislav                                                      |
 | **Scrum Master**  | Oprea Marina                                                          |
-| **Echipa**        | Oprea Maria, Ghidic Vladislav, Suciu Delia Bianca, Stoian Robert Alin |
-| **Versiune**      | 0.4 (draft)                                                           |
-| **Data**          | 20/10/2026                                                            |
+| **Echipa**        | Oprea Marina, Ghidic Vladislav, Suciu Delia Bianca, Stoian Robert Alin |
+| **Versiune**      | Implementare curentă                                                  |
+| **Data**          | 22/12/2026                                                            |
 
-## Istoric versiuni
+## Istoric implementare
 
-| Versiune | Data       | Autor            | Modificări                                      |
-| -------- | ---------- | ---------------- | ----------------------------------------------- |
-| 0.1      | 16/10/2026 | Ghidic Vladislav | Versiune inițială                               |
-| 0.2      | 19/10/2026 | Ghidic Vladislav | Reformulare si aduagare usecasuri uitate        |
-| 0.3      | 19/10/2026 | Ghidic Vladislav | Adaugat Scrum Master                            |
-| 0.4      | 20/10/2026 | Ghidic Vladislav | Corecții gramaticale și un nou use case diagram |
-| 0.5      | 20/10/2026 | Ghidic Vladislav | Fix use case diagram                            |
-| 0.6      | 15/11/2026 | Oprea Marina     | Persistență pentru date mock, itinerar și share |
+| Data | Autor | Commit / PR | Modificări |
+| ---- | ----- | ----------- | ---------- |
+| 14/10/2026 | vghidic | `bf4ac6a` | Inițializarea repository-ului. |
+| 16/10/2026 | Vladislav Ghidic | `111e7e1` | Configurarea proiectului și prima versiune a documentului de cerințe. |
+| 19/10/2026 | Vladislav Ghidic | `436ebc0` | Reformularea cerințelor și completarea cazurilor de utilizare. |
+| 19/10/2026 | Vladislav Ghidic | `205a2fe` | Adăugarea Scrum Masterului și completarea echipei în document. |
+| 19/10/2026 | Vladislav Ghidic | `416bd9d` | Corecții și completări în documentul proiectului. |
+| 20/10/2026 | Vladislav Ghidic | `889e3d5`, `1be87ef`, `3cc9dd7` | Rafinarea cerințelor, use-case diagramelor și corecțiile documentului. |
+| 04/11/2026 | Vladislav Ghidic | `28a49db` | Crearea prototipului UI, rute și stiluri. |
+| 15/11/2026 | marinaoprea | `f1f61f8` | Implementarea schemei excursiei și a UI-ului pentru bugetul comun. |
+| 15/11/2026 | marinaoprea | `f74ed23` | Înlocuirea datelor mock statice cu obiecte persistente în baza de date și adăugarea testelor inițiale. |
+| 15/11/2026 | marinaoprea | `721c4a2` | Actualizarea documentației proiectului. |
+| 15/11/2026 | marinaoprea | `619c2a1` | Adăugarea diagramei bazei de date. |
+| 16/11/2026 | Suciu Delia Bianca | `acaba01` | Implementarea autentificării: înregistrare, login și logout. |
+| 16/11/2026 | Suciu Delia Bianca | PR #1 / `90b9338` | Integrarea autentificării în ramura `main`. |
+| 16/11/2026 | Stoian Robert Alin | `e7b7c98` | Crearea excursiilor în patru pași, destinație, date, buget și invitații. |
+| 16/11/2026 | Stoian Robert Alin | PR #2 / `f3acbe1` | Integrarea creării excursiilor în ramura `main`. |
+| 06/12/2026 | marinaoprea | `12e2bf1` | Prima integrare a formularelor de propuneri cu baza de date. |
+| 06/12/2026 | marinaoprea | `0c90b32` | Limitarea datelor activităților la perioada excursiei și uniformizarea UI-ului. |
+| 06/12/2026 | marinaoprea | `3795cca` | Voturi pentru destinații și activități; aprobarea finală limitată la organizator. |
+| 06/12/2026 | marinaoprea | `8a6342c` | Reorganizarea repository-ului pe aplicații, view-uri, teste și template-uri semantice. |
+| 06/12/2026 | marinaoprea | `c87f59c` | Actualizarea changelog-ului, README-ului și documentației. |
+| 06/12/2026 | Marina Oprea | PR #3 / `5197684` | Integrarea propunerilor și voturilor pentru destinații și activități în `main`. |
+| 07/12/2026 | Ghidic Vladislav | `b57ae81` | Verificări și corecții suplimentare înainte de integrarea următoarei funcționalități. |
+| 09/12/2026 | Suciu Delia Bianca | `0c0a0d8` | Aprobare și respingere; editare, ștergere; voturi pentru cazare și transfer. |
+| 09/12/2026 | Suciu Delia Bianca | PR #4 / `28798a3` | Integrarea ciclului de aprobare și votare în ramura `main`. |
+| 11/12/2026 | Ghidic Vladislav | `502c31d`, `2629236` | Depanarea integrării dintre ramura algoritmului și ramura principală. |
+| 12/12/2026 | Stoian Robert Alin | `778b185` | Alăturarea, părăsirea și eliminarea membrilor grupului. |
+| 12/12/2026 | Stoian Robert Alin | PR #5 / `c4dffa3` | Integrarea administrării membrilor în ramura `main`. |
+| 14/12/2026 | vladghidic23 | `9e6426e` | Corecții finale identificate în implementarea algoritmului și itinerariului. |
+| 14/12/2026 | Ghidic Vladislav | `6699aa5`, `a448d34` | Integrarea ramurii `algo` și lansarea PR #6 cu algoritmul de selecție. |
+
+Istoric verificat pe ramura `main` și împărțit pe pași individuali. Autorul și
+data provin din istoricul Git; PR-urile sunt menționate acolo unde merge-ul a
+integrat întreaga funcționalitate.
 
 
 Schema bazei de date este documentată în
@@ -119,21 +146,21 @@ Prioritate: **M** = Must, **S** = Should, **C** = Could.
 
 ### 6.5 Algoritm de selecție
 
-| ID    | Cerința                                                                                                           | Prioritate |
-| ----- | ----------------------------------------------------------------------------------------------------------------- | ---------- |
-| FR-19 | Sistemul calculează scorul de grup pentru fiecare activitate.                                                     | M          |
-| FR-20 | Generarea setului optim de activități care maximizează scorul total în limita bugetului și a timpului disponibil. | M          |
-| FR-21 | Organizatorul poate seta constrângeri: activități obligatorii, buget maxim pe zi/ săptămână.                      | C          |
-| FR-22 | Participantul poate vedea motivul includerii sau excluderii fiecărei activități.                                  | S          |
+| ID    | Cerința                                                                                                           | Prioritate | Stare |
+| ----- | ----------------------------------------------------------------------------------------------------------------- | ---------- | ----- |
+| FR-19 | Sistemul calculează scorul de grup pentru fiecare activitate.                                                     | M          | Implementată |
+| FR-20 | Generarea setului optim de activități care maximizează scorul total în limita bugetului și a timpului disponibil. | M          | Implementată |
+| FR-21 | Organizatorul poate seta constrângeri: activități obligatorii, buget maxim pe zi/ săptămână.                      | C          | Parțial implementată: activități obligatorii, ore pe zi și buget pe zi; fără buget/săptămână |
+| FR-22 | Participantul poate vedea motivul includerii sau excluderii fiecărei activități.                                  | S          | Implementată |
 
 ### 6.6 Itinerar
 
-| ID    | Cerința                                                         | Prioritate |
-| ----- | --------------------------------------------------------------- | ---------- |
-| FR-23 | Participantul poate vedea itinerarul distribuit pe zile.        | S          |
-| FR-24 | Organizatorul poate reordona și edita manual itinerarul.        | S          |
-| FR-25 | Organizatorul poate aproba itinerarul final.                    | S          |
-| FR-26 | Vizitatorul poate vedea itinerarul aprobat prin link read-only. | S          |
+| ID    | Cerința                                                         | Prioritate | Stare |
+| ----- | --------------------------------------------------------------- | ---------- | ----- |
+| FR-23 | Participantul poate vedea itinerarul distribuit pe zile.        | S          | Implementată |
+| FR-24 | Organizatorul poate reordona și edita manual itinerarul.        | S          | Neimplementată |
+| FR-25 | Organizatorul poate aproba itinerarul final.                    | S          | Implementată |
+| FR-26 | Vizitatorul poate vedea itinerarul aprobat prin link read-only. | S          | Implementată |
 
 ### 6.7 Buget și cheltuieli
 
