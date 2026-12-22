@@ -79,12 +79,21 @@ class ProposalKind:
                 f'{timezone.localtime(proposal.start_at):%b %d, %H:%M}',
             ]
         elif self.model is AccommodationProposal:
-            parts = [proposal.address, money]
+            parts = [
+                proposal.destination.city if proposal.destination_id else 'Destination pending',
+                proposal.address,
+                money,
+            ]
         else:
             duration = (
                 f'{proposal.duration_minutes} min' if proposal.duration_minutes else ''
             )
-            parts = [proposal.route, money, duration]
+            parts = [
+                proposal.destination.city if proposal.destination_id else 'Destination pending',
+                proposal.route,
+                money,
+                duration,
+            ]
         return ' · '.join(part for part in parts if part)
 
 
@@ -148,10 +157,10 @@ def kind_for(slug):
 def votable(kind, trip):
     """Only approved proposals can be voted on (SCRUM-18, SCRUM-19).
 
-    An activity also needs its destination to still be in the running.
+    Activities, stays and transfers need an active destination.
     """
     queryset = kind.for_trip(trip).filter(status=ProposalStatus.APPROVED)
-    if kind.model is ActivityProposal:
+    if kind.model in (ActivityProposal, AccommodationProposal, TransferProposal):
         queryset = queryset.filter(
             destination__status__in=[ProposalStatus.PROPOSED, ProposalStatus.APPROVED],
         )
@@ -176,13 +185,22 @@ def delete_blocker(kind, trip, proposal, user):
         return 'This proposal has already been deleted.'
     if kind.is_final(trip, proposal):
         return 'This proposal was chosen for the trip and can’t be deleted.'
-    if kind.model is Destination and proposal.activity_proposals.exclude(
-        proposed_by=user,
-    ).exclude(status=ProposalStatus.REMOVED).exists():
-        return (
-            'Other people have proposed activities for this destination, '
-            'so it can’t be deleted.'
+    if kind.model is Destination:
+        dependent = (
+            proposal.activity_proposals,
+            proposal.accommodation_proposals,
+            proposal.transfer_proposals,
         )
+        if any(
+            queryset.exclude(proposed_by=user)
+            .exclude(status=ProposalStatus.REMOVED)
+            .exists()
+            for queryset in dependent
+        ):
+            return (
+                'Other people have proposed activities, stays or transfers '
+                'for this destination, so it can’t be deleted.'
+            )
     return ''
 
 
@@ -192,13 +210,20 @@ def remove(kind, proposal):
 
     The row is kept with the REMOVED status so the trip's history stays
     intact; it no longer shows up anywhere. A destination takes its author's
-    own activities with it (delete_blocker refuses anyone else's).
+    own activities, stays and transfers with it (delete_blocker refuses anyone
+    else's).
     """
     if kind.model is Destination:
-        for activity in proposal.activity_proposals.exclude(
-            status=ProposalStatus.REMOVED,
+        for child_kind in (
+            KINDS['activity'],
+            KINDS['accommodation'],
+            KINDS['transfer'],
         ):
-            remove(KINDS['activity'], activity)
+            for child in child_kind.for_trip(
+                proposal.trip,
+            ).filter(destination=proposal).exclude(status=ProposalStatus.REMOVED):
+                if child_kind.owner_id(child) == kind.owner_id(proposal):
+                    remove(child_kind, child)
     kind.votes(proposal).all().delete()
     proposal.status = ProposalStatus.REMOVED
     proposal.save(update_fields=['status', 'updated_at'])

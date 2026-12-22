@@ -7,7 +7,14 @@ from django.contrib.auth import get_user_model
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 
-from trips.models import ProposalStatus, ReadOnlyShareLink, Trip, TripInvitation
+from trips.models import (
+    AccommodationProposal,
+    ProposalStatus,
+    ReadOnlyShareLink,
+    TransferProposal,
+    Trip,
+    TripInvitation,
+)
 
 # Proposals still in the running. Rejected and deleted ones are out of the
 # decisions count and the itinerary build.
@@ -55,14 +62,26 @@ def trip_context(trip):
         ),
         'decisions_settled': (
             trip.destinations.filter(status=ProposalStatus.APPROVED).count()
-            + trip.accommodation_proposals.filter(status=ProposalStatus.APPROVED).count()
-            + trip.transfer_proposals.filter(status=ProposalStatus.APPROVED).count()
+            + AccommodationProposal.objects.filter(
+                trip=trip,
+                status=ProposalStatus.APPROVED,
+            ).count()
+            + TransferProposal.objects.filter(
+                trip=trip,
+                status=ProposalStatus.APPROVED,
+            ).count()
             + int(trip.final_destination_id is not None)
         ),
         'decisions_total': (
             trip.destinations.filter(status__in=OPEN_STATUSES).count()
-            + trip.accommodation_proposals.filter(status__in=OPEN_STATUSES).count()
-            + trip.transfer_proposals.filter(status__in=OPEN_STATUSES).count()
+            + AccommodationProposal.objects.filter(
+                trip=trip,
+                status__in=OPEN_STATUSES,
+            ).count()
+            + TransferProposal.objects.filter(
+                trip=trip,
+                status__in=OPEN_STATUSES,
+            ).count()
             + 1
         ),
         'photo': destination.city.lower() if destination else 'default',
@@ -111,7 +130,7 @@ def _empty_itinerary_context(trip, lede, nudge):
     }
 
 
-def itinerary_context(trip):
+def itinerary_context(trip, selected_day=None):
     destination = trip.final_destination
     if destination is None:
         return _empty_itinerary_context(
@@ -155,24 +174,30 @@ def itinerary_context(trip):
         return _empty_itinerary_context(
             trip, 'No activities have been scheduled yet.', build_nudge,
         )
+    first_day = ordered_days[0][0]
+    active_day = next(
+        (day for day, _ in ordered_days if day.isoformat() == selected_day),
+        first_day,
+    )
     days = [
         {
             'num': day.day,
             'weekday': day.strftime('%a'),
             'note': f'{len(entries)} plans',
-            'active': index == 0,
+            'key': day.isoformat(),
+            'active': day == active_day,
         }
-        for index, (day, entries) in enumerate(ordered_days)
+        for day, entries in ordered_days
     ]
-    first_day, first_entries = ordered_days[0]
+    active_entries = entries_by_day[active_day]
     return {
-        'eyebrow': f'{destination.city} · {short_date(first_day)}',
+        'eyebrow': f'{destination.city} · {short_date(active_day)}',
         'title': 'The agreed itinerary.',
         'lede': 'Activities selected for the final destination.',
         'days': days,
-        'day_title': first_day.strftime('%A, %B ') + str(first_day.day),
+        'day_title': active_day.strftime('%A, %B ') + str(active_day.day),
         'day_status': 'Approved' if itinerary.approved_at else 'Draft',
-        'entries': first_entries,
+        'entries': active_entries,
         'gap_label': 'Time between plans',
         'nudge': {
             'title': 'Final destination selected',
@@ -255,18 +280,6 @@ def balances_context(trip):
         for user_id, amount in balances.items()
         if amount
     ]
-
-
-def constraints_context(trip):
-    return [
-        {
-            'title': constraint.title,
-            'description': constraint.description,
-            'active': constraint.is_active,
-        }
-        for constraint in trip.itinerary_constraints.filter(is_active=True)
-    ]
-
 
 
 def create_share_token(trip, user):

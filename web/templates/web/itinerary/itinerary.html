@@ -18,7 +18,8 @@
 
       <div class="days">
         {% for day in itinerary.days %}
-          <a class="day{% if day.active %} is-active{% endif %}" href="#">
+          <a class="day{% if day.active %} is-active{% endif %}"
+             href="?day={{ day.key }}"{% if day.active %} aria-current="date"{% endif %}>
             <span class="day__num">{{ day.num }}</span>
             <span>
               <span class="day__weekday">{{ day.weekday }}</span>

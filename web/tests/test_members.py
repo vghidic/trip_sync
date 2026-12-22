@@ -65,17 +65,27 @@ class MemberTestCase(TestCase):
             start_at=timezone.now(), status=ProposalStatus.APPROVED,
         )
         stay = AccommodationProposal.objects.create(
-            trip=self.trip, proposed_by=self.organizer, name='Cabin',
+            trip=self.trip,
+            destination=destination,
+            proposed_by=self.organizer,
+            name='Cabin',
             estimated_cost=Decimal('400.00'), status=ProposalStatus.APPROVED,
         )
         transfer = TransferProposal.objects.create(
-            trip=self.trip, proposed_by=self.organizer, name='Train',
+            trip=self.trip,
+            destination=destination,
+            proposed_by=self.organizer,
+            name='Train',
             estimated_cost=Decimal('50.00'), status=ProposalStatus.APPROVED,
         )
         DestinationVote.objects.create(destination=destination, user=user, value=True)
         ActivityScore.objects.create(activity=activity, user=user, score=5)
-        AccommodationVote.objects.create(trip=self.trip, accommodation=stay, user=user)
-        TransferVote.objects.create(trip=self.trip, transfer=transfer, user=user)
+        AccommodationVote.objects.create(
+            trip=self.trip, destination=destination, accommodation=stay, user=user,
+        )
+        TransferVote.objects.create(
+            trip=self.trip, destination=destination, transfer=transfer, user=user,
+        )
         return activity
 
     def votes_by(self, user):

@@ -161,7 +161,7 @@ def itinerary(request, slug):
     context.update(
         {
             'nav_section': 'trips',
-            'itinerary': itinerary_context(trip),
+            'itinerary': itinerary_context(trip, request.GET.get('day')),
             'view': 'list',
         }
     )

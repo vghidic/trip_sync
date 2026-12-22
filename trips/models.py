@@ -85,11 +85,31 @@ class Trip(models.Model):
             if self.final_destination.trip_id != self.pk:
                 errors['final_destination'] = 'Final destination must belong to this trip.'
         if self.final_accommodation_id:
-            if self.final_accommodation.trip_id != self.pk:
+            if not self.final_accommodation.destination_id:
+                errors['final_accommodation'] = (
+                    'Final accommodation must belong to a destination.'
+                )
+            elif self.final_accommodation.destination.trip_id != self.pk:
                 errors['final_accommodation'] = 'Final accommodation must belong to this trip.'
+            elif (
+                self.final_destination_id
+                and self.final_accommodation.destination_id != self.final_destination_id
+            ):
+                errors['final_accommodation'] = (
+                    'Final accommodation must belong to the final destination.'
+                )
         if self.final_transfer_id:
-            if self.final_transfer.trip_id != self.pk:
+            if not self.final_transfer.destination_id:
+                errors['final_transfer'] = 'Final transfer must belong to a destination.'
+            elif self.final_transfer.destination.trip_id != self.pk:
                 errors['final_transfer'] = 'Final transfer must belong to this trip.'
+            elif (
+                self.final_destination_id
+                and self.final_transfer.destination_id != self.final_destination_id
+            ):
+                errors['final_transfer'] = (
+                    'Final transfer must belong to the final destination.'
+                )
         if errors:
             raise ValidationError(errors)
 
@@ -303,6 +323,12 @@ class AccommodationProposal(models.Model):
         on_delete=models.CASCADE,
         related_name='accommodation_proposals',
     )
+    destination = models.ForeignKey(
+        'Destination',
+        on_delete=models.CASCADE,
+        null=True,
+        related_name='accommodation_proposals',
+    )
     proposed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -327,10 +353,17 @@ class AccommodationProposal(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def clean(self):
+        if self.trip_id and self.destination_id:
+            if self.destination.trip_id != self.trip_id:
+                raise ValidationError({
+                    'destination': 'Destination must belong to this trip.'
+                })
         if self.proposed_by_id and self.trip_id and not TripParticipant.objects.filter(
             trip_id=self.trip_id, user_id=self.proposed_by_id
         ).exists():
-            raise ValidationError({'proposed_by': 'Only trip participants can propose accommodation.'})
+            raise ValidationError({
+                'proposed_by': 'Only trip participants can propose accommodation.'
+            })
 
     def __str__(self):
         return self.name
@@ -338,6 +371,12 @@ class AccommodationProposal(models.Model):
 
 class AccommodationVote(models.Model):
     trip = models.ForeignKey(Trip, on_delete=models.CASCADE, related_name='accommodation_votes')
+    destination = models.ForeignKey(
+        Destination,
+        on_delete=models.CASCADE,
+        null=True,
+        related_name='accommodation_votes',
+    )
     accommodation = models.ForeignKey(
         AccommodationProposal,
         on_delete=models.CASCADE,
@@ -354,14 +393,24 @@ class AccommodationVote(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=['trip', 'user'],
-                name='unique_accommodation_vote_per_trip_user',
+                fields=['destination', 'user'],
+                name='unique_accommodation_vote_per_destination_user',
             ),
         ]
 
     def clean(self):
-        if self.accommodation_id and self.trip_id and self.accommodation.trip_id != self.trip_id:
-            raise ValidationError({'accommodation': 'Accommodation must belong to this trip.'})
+        if self.accommodation_id and not self.destination_id:
+            raise ValidationError({
+                'destination': 'Choose the destination for this vote.'
+            })
+        if self.accommodation_id and self.destination_id:
+            if self.accommodation.destination_id != self.destination_id:
+                raise ValidationError({
+                    'accommodation': 'Accommodation must belong to this destination.'
+                })
+        if self.trip_id and self.destination_id:
+            if self.destination.trip_id != self.trip_id:
+                raise ValidationError({'destination': 'Destination must belong to this trip.'})
         if self.user_id and self.trip_id and not TripParticipant.objects.filter(
             trip_id=self.trip_id, user_id=self.user_id
         ).exists():
@@ -372,6 +421,12 @@ class TransferProposal(models.Model):
     trip = models.ForeignKey(
         Trip,
         on_delete=models.CASCADE,
+        related_name='transfer_proposals',
+    )
+    destination = models.ForeignKey(
+        'Destination',
+        on_delete=models.CASCADE,
+        null=True,
         related_name='transfer_proposals',
     )
     proposed_by = models.ForeignKey(
@@ -403,10 +458,17 @@ class TransferProposal(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def clean(self):
+        if self.trip_id and self.destination_id:
+            if self.destination.trip_id != self.trip_id:
+                raise ValidationError({
+                    'destination': 'Destination must belong to this trip.'
+                })
         if self.proposed_by_id and self.trip_id and not TripParticipant.objects.filter(
             trip_id=self.trip_id, user_id=self.proposed_by_id
         ).exists():
-            raise ValidationError({'proposed_by': 'Only trip participants can propose transfers.'})
+            raise ValidationError({
+                'proposed_by': 'Only trip participants can propose transfers.'
+            })
 
     def __str__(self):
         return self.name
@@ -414,6 +476,12 @@ class TransferProposal(models.Model):
 
 class TransferVote(models.Model):
     trip = models.ForeignKey(Trip, on_delete=models.CASCADE, related_name='transfer_votes')
+    destination = models.ForeignKey(
+        Destination,
+        on_delete=models.CASCADE,
+        null=True,
+        related_name='transfer_votes',
+    )
     transfer = models.ForeignKey(
         TransferProposal,
         on_delete=models.CASCADE,
@@ -430,14 +498,24 @@ class TransferVote(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=['trip', 'user'],
-                name='unique_transfer_vote_per_trip_user',
+                fields=['destination', 'user'],
+                name='unique_transfer_vote_per_destination_user',
             ),
         ]
 
     def clean(self):
-        if self.transfer_id and self.trip_id and self.transfer.trip_id != self.trip_id:
-            raise ValidationError({'transfer': 'Transfer must belong to this trip.'})
+        if self.transfer_id and not self.destination_id:
+            raise ValidationError({
+                'destination': 'Choose the destination for this vote.'
+            })
+        if self.transfer_id and self.destination_id:
+            if self.transfer.destination_id != self.destination_id:
+                raise ValidationError({
+                    'transfer': 'Transfer must belong to this destination.'
+                })
+        if self.trip_id and self.destination_id:
+            if self.destination.trip_id != self.trip_id:
+                raise ValidationError({'destination': 'Destination must belong to this trip.'})
         if self.user_id and self.trip_id and not TripParticipant.objects.filter(
             trip_id=self.trip_id, user_id=self.user_id
         ).exists():
@@ -507,32 +585,6 @@ class Itinerary(models.Model):
             trip_id=self.destination.trip_id, user_id=self.approved_by_id
         ).exists():
             raise ValidationError({'approved_by': 'Only trip participants can approve itineraries.'})
-
-
-class ItineraryConstraint(models.Model):
-    trip = models.ForeignKey(
-        Trip,
-        on_delete=models.CASCADE,
-        related_name='itinerary_constraints',
-    )
-    created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.PROTECT,
-        related_name='created_itinerary_constraints',
-    )
-    title = models.CharField(max_length=200)
-    description = models.TextField(blank=True)
-    is_active = models.BooleanField(default=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    def clean(self):
-        if self.created_by_id and self.trip_id and not TripParticipant.objects.filter(
-            trip_id=self.trip_id, user_id=self.created_by_id
-        ).exists():
-            raise ValidationError(
-                {'created_by': 'Only trip participants can add itinerary constraints.'}
-            )
 
 
 class ItineraryItem(models.Model):

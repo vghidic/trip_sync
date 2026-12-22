@@ -35,6 +35,15 @@ fills in `fields`; everything else is the same for both kinds.
             <p class="banner__note">This trip is no longer accepting proposals.</p>
           </div>
         </div>
+      {% elif not has_destinations %}
+        <div class="banner" role="alert">
+          <div class="banner__body">
+            <p class="banner__title">Propose a destination first.</p>
+            <p class="banner__note">
+              Stays, transfers and activities need to be linked to a destination.
+            </p>
+          </div>
+        </div>
       {% else %}
         <form method="post" action="" novalidate>
           {% csrf_token %}

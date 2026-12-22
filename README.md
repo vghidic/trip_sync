@@ -71,10 +71,12 @@ Fluxul unei propuneri:
    `/trips/<slug>/decisions/proposals/`. Respingerea cere un motiv; propunerea
    respinsă rămâne vizibilă tuturor, cu motivul.
 3. **Votată** – doar propunerile aprobate pot fi votate. Destinațiile se votează
-   cu „da” sau „nu”, activitățile se notează de la 1 la 5, iar pentru cazare și
-   transfer fiecare membru alege o singură opțiune (dacă alege alta, votul se
-   mută). Votul poate fi schimbat până la închiderea votării. Membrii văd
-   rezultatele agregate; organizatorul vede toate buletinele individuale.
+   cu „da” sau „nu”, activitățile se notează de la 1 la 5, iar cazările și
+   transferurile sunt legate de o destinație. Fiecare membru alege o singură
+   cazare și un singur transfer per destinație (dacă alege altă opțiune în
+   același oraș, votul se mută). Votul poate fi schimbat până la închiderea
+   votării. Membrii văd rezultatele agregate; organizatorul vede toate
+   buletinele individuale.
 
 Autorul își poate **edita** propunerea cât timp nu e aprobată și votarea e
 deschisă; o propunere respinsă și apoi editată se întoarce la organizator. Își
@@ -85,7 +87,27 @@ dacă a fost aleasă ca destinație finală; activitățile proprii ale autorulu
 șterg împreună cu ea.
 
 După închiderea votării nu se mai pot adăuga, edita, șterge sau revizui
-propuneri. Algoritmul de alegere a variantelor finale nu este încă implementat.
+propuneri.
+
+### Generarea itinerariului
+
+După ce votarea este închisă și organizatorul a ales destinația finală,
+pagina `/trips/<slug>/itinerary/plan/` generează itinerarul din activitățile
+aprobate ale acelei destinații.
+
+Organizatorul poate configura:
+
+- numărul de ore disponibile pentru activități într-o zi;
+- un buget maxim al activităților pe zi;
+- activitățile obligatorii, care trebuie incluse dacă respectă limitele.
+
+Algoritmul calculează media scorurilor 1–5 pentru fiecare activitate și
+selectează setul cu scorul maxim, fără suprapuneri, fără depășirea bugetului
+excursiei și fără depășirea limitelor de timp și buget pe zi. Activitățile
+nevalide, nevotate sau excluse sunt afișate cu motivul excluderii. Rezultatul
+este inițial un draft; doar organizatorul poate aproba itinerarul final.
+Momentan nu există o funcție de reordonare sau editare manuală a itemilor
+după generare.
 
 ### Membrii grupului
 
@@ -112,9 +134,14 @@ Datele de domeniu sunt construite din modelele din aplicația `trips`; comanda
 `seed_demo_data` oferă datasetul mock folosit pentru dezvoltare.
 
 Balances sunt calculate din `Expense` și `ExpenseShare`. Itinerarul este citit din
-`Itinerary` și `ItineraryItem`, iar constrângerile active din `ItineraryConstraint`.
+`Itinerary` și `ItineraryItem`; configurarea generării (ore pe zi, plafon zilnic
+opțional și activități obligatorii) este păstrată în `ItineraryPlan`.
 Un link read-only nou se generează prin ecranul de share. Tokenul brut este afișat
 o singură dată la creare și este stocat în baza de date doar sub formă de hash.
+Ecranul permite copierea URL-ului complet și revocarea linkului; generarea unuia
+nou revocă automat linkul anterior. Se poate partaja doar un itinerar aprobat,
+iar vizitatorul vede activitățile pe toate zilele, fără voturi, cheltuieli,
+costuri sau date personale.
 
 Rute:
 
@@ -138,8 +165,7 @@ Rute:
 | `/trips/lisbon/decisions/proposals/<tip>/<id>/edit/`   | Editare propunere proprie |
 | `/trips/lisbon/decisions/proposals/<tip>/<id>/delete/` | Ștergere propunere proprie |
 | `/trips/lisbon/decisions/activities/close/`    | Închidere votare (toate tipurile) |
-| `/trips/lisbon/decisions/constraints/`         | Constrangeri inainte de generare |
-| `/trips/lisbon/itinerary/build/`               | Itinerar generat, cu motive      |
+| `/trips/lisbon/itinerary/plan/`               | Planificare și generare itinerar, cu motive |
 | `/trips/lisbon/decisions/destination/`         | Vot destinatie (da/nu)      |
 | `/trips/lisbon/decisions/activities/`          | Scoruri activitati (1-5)    |
 | `/trips/lisbon/decisions/stay/`                | Vot cazare (o singură alegere) |

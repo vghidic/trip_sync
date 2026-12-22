@@ -32,9 +32,9 @@
           {% else %}
             No one has voted on it yet.
           {% endif %}
-          {% if own_activities %}
-            Your {{ own_activities }} activit{{ own_activities|pluralize:"y,ies" }}
-            at this destination will be deleted with it.
+          {% if own_dependent_proposals %}
+            Your {{ own_dependent_proposals }} other proposal{{ own_dependent_proposals|pluralize }}
+            for this destination will be deleted with it.
           {% endif %}
         </p>
       </div>
