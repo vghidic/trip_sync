@@ -171,7 +171,7 @@ class Command(BaseCommand):
                 },
             )
             transfers[name] = transfer
-        trip.final_transfer = transfers['One shared van']
+        trip.final_transfers.set([transfers['One shared van']])
 
         for key in ['jules', 'theo', 'maya']:
             TransferVote.objects.get_or_create(

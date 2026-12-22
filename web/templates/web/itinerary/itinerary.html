@@ -15,53 +15,46 @@
 
   <div>
     <div>
+      {% include "web/partials/final_logistics.html" with logistics=itinerary.logistics %}
 
-      <div class="days">
-        {% for day in itinerary.days %}
-          <a class="day{% if day.active %} is-active{% endif %}"
-             href="?day={{ day.key }}"{% if day.active %} aria-current="date"{% endif %}>
-            <span class="day__num">{{ day.num }}</span>
-            <span>
-              <span class="day__weekday">{{ day.weekday }}</span>
-              <span class="day__note">{{ day.note }}</span>
+      {% for day in itinerary.days %}
+        <section class="itinerary__day" aria-labelledby="itinerary-day-{{ forloop.counter }}">
+          <div class="day-head">
+            <div>
+              <h2 id="itinerary-day-{{ forloop.counter }}">{{ day.title }}</h2>
+              <p class="itinerary__day-note">{{ day.note }}</p>
+            </div>
+            <span class="badge badge--ok">
+              <svg class="icon icon--sm" aria-hidden="true"><use href="#i-check"></use></svg>
+              {{ itinerary.day_status }}
             </span>
-          </a>
-        {% endfor %}
-      </div>
-
-      {% if itinerary.days %}
-        <div class="day-head">
-          <h2>{{ itinerary.day_title }}</h2>
-          <span class="badge badge--ok">
-            <svg class="icon icon--sm" aria-hidden="true"><use href="#i-check"></use></svg>
-            {{ itinerary.day_status }}
-          </span>
-        </div>
-      {% endif %}
-
-      <div class="timeline">
-        {% for entry in itinerary.entries %}
-          {% if not forloop.first %}
-            <p class="timeline__gap">{{ itinerary.gap_label }}</p>
-          {% endif %}
-          <div class="timeline__entry">
-            <div class="timeline__time">
-              {{ entry.time }}
-              <svg class="icon timeline__mark" aria-hidden="true"><use href="#i-check-circle"></use></svg>
-            </div>
-            <div class="timeline__card">
-              <div>
-                <h3 class="timeline__title">{{ entry.title }}</h3>
-                <p class="timeline__place">{{ entry.place }}</p>
-                <p class="timeline__meta">{{ entry.meta }}</p>
-              </div>
-              <svg class="icon icon--lg timeline__icon" aria-hidden="true">
-                <use href="#i-{{ entry.icon }}"></use>
-              </svg>
-            </div>
           </div>
-        {% endfor %}
-      </div>
+
+          <div class="timeline">
+            {% for entry in day.entries %}
+              {% if not forloop.first %}
+                <p class="timeline__gap">{{ itinerary.gap_label }}</p>
+              {% endif %}
+              <div class="timeline__entry">
+                <div class="timeline__time">
+                  {{ entry.time }}
+                  <svg class="icon timeline__mark" aria-hidden="true"><use href="#i-check-circle"></use></svg>
+                </div>
+                <div class="timeline__card">
+                  <div>
+                    <h3 class="timeline__title">{{ entry.title }}</h3>
+                    <p class="timeline__place">{{ entry.place }}</p>
+                    <p class="timeline__meta">{{ entry.meta }}</p>
+                  </div>
+                  <svg class="icon icon--lg timeline__icon" aria-hidden="true">
+                    <use href="#i-{{ entry.icon }}"></use>
+                  </svg>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </section>
+      {% endfor %}
 
       <a class="banner banner--nudge itinerary__nudge"
          href="{{ itinerary.nudge.url }}">

@@ -19,6 +19,7 @@ from trips.models import (
 
 from ..db_context import (
     create_share_token,
+    final_logistics_context,
     short_date,
     token_hash,
     trip_context,
@@ -212,7 +213,12 @@ def _shared_itinerary(trip, itinerary):
         'summary': f'{(trip.return_date - trip.departure_date).days} nights',
         'photo': trip.final_destination.city.lower(),
         'days': days,
-        'foot': 'This read-only link shows the approved itinerary only.',
+        'logistics': final_logistics_context(
+            trip,
+            include_costs=False,
+            include_descriptions=False,
+        ),
+        'foot': 'This read-only link shows the approved itinerary and final trip logistics.',
     }
 
 

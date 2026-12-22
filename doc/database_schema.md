@@ -8,7 +8,7 @@ Verificare efectuată la 22.12.2026 împotriva bazei PostgreSQL configurate în
 `trip_sync/settings.py`:
 
 - migrarea
-  `trips.0006_remove_accommodationvote_unique_accommodation_vote_per_trip_user_and_more`
+  `trips.0008_remove_trip_final_transfer_trip_final_transfers`
   este aplicată;
 - migrarea `planner.0001_initial` este aplicată;
 - structura descrisă mai jos corespunde tabelelor și coloanelor din baza actuală;
@@ -35,7 +35,6 @@ erDiagram
         string currency
         int final_destination_id FK
         int final_accommodation_id FK
-        int final_transfer_id FK
         datetime voting_closed_at
         datetime created_at
         datetime updated_at
@@ -152,6 +151,11 @@ erDiagram
         datetime created_at
         datetime updated_at
     }
+    TRIP_FINAL_TRANSFERS {
+        int id PK
+        int trip_id FK
+        int transferproposal_id FK
+    }
     ITINERARY {
         int id PK
         int destination_id FK
@@ -175,16 +179,6 @@ erDiagram
         int id PK
         int itineraryplan_id FK
         int activityproposal_id FK
-    }
-    ITINERARY_CONSTRAINT {
-        int id PK
-        int trip_id FK
-        int created_by_id FK
-        string title
-        text description
-        boolean is_active
-        datetime created_at
-        datetime updated_at
     }
     ITINERARY_ITEM {
         int id PK
@@ -255,6 +249,8 @@ erDiagram
     DESTINATION o|--o{ TRANSFER_VOTE : scopes
     TRANSFER_PROPOSAL ||--o{ TRANSFER_VOTE : receives
     USER ||--o{ TRANSFER_VOTE : casts
+    TRIP ||--o{ TRIP_FINAL_TRANSFERS : selects
+    TRANSFER_PROPOSAL ||--o{ TRIP_FINAL_TRANSFERS : selected
 
     DESTINATION ||--o| ITINERARY : has
     USER o|--o{ ITINERARY : approves
@@ -264,9 +260,6 @@ erDiagram
     USER o|--o{ ITINERARY_PLAN : generates
     ITINERARY_PLAN ||--o{ ITINERARY_PLAN_PINNED : pins
     ACTIVITY_PROPOSAL ||--o{ ITINERARY_PLAN_PINNED : included_in
-    TRIP ||--o{ ITINERARY_CONSTRAINT : defines
-    USER ||--o{ ITINERARY_CONSTRAINT : creates
-
     TRIP ||--o{ EXPENSE : records
     USER ||--o{ EXPENSE : pays
     EXPENSE ||--o{ EXPENSE_SHARE : splits
@@ -276,7 +269,6 @@ erDiagram
 
     TRIP o|--o| DESTINATION : final_destination
     TRIP o|--o| ACCOMMODATION_PROPOSAL : final_accommodation
-    TRIP o|--o| TRANSFER_PROPOSAL : final_transfer
 ```
 
 `Trip.total_budget` nu este o coloană persistentă; este calculat ca
@@ -299,7 +291,13 @@ activitate obligatorie este, de asemenea, unică.
 
 - `planner_itineraryplan`;
 - `planner_itineraryplan_pinned`;
+- `trips_trip_final_transfers`, care păstrează selecțiile multiple de transfer
+  final ale excursiilor;
 - câmpul JSON `excluded` este stocat ca `jsonb`.
+
+`Trip.final_accommodation` păstrează o singură cazare finală. Transferurile
+finale sunt o relație many-to-many; migrarea `0008` copiază selecția unică
+existentă în noua tabelă înainte de eliminarea vechiului câmp.
 
 Câmpurile `rejection_reason` există pe `Destination`, `ActivityProposal`,
 `AccommodationProposal` și `TransferProposal`. Ele înregistrează motivul

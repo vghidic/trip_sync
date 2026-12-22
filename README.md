@@ -109,6 +109,12 @@ este inițial un draft; doar organizatorul poate aproba itinerarul final.
 Momentan nu există o funcție de reordonare sau editare manuală a itemilor
 după generare.
 
+Separat de activitățile optimizate, cazarea cu cele mai multe voturi devine
+finală când există un câștigător unic; la egalitate sau fără voturi, alege
+organizatorul. Organizatorul poate include mai multe transferuri aprobate
+pentru destinația finală. Aceste opțiuni apar într-o secțiune logistică separată
+în itinerariu și în linkul read-only; nu modifică selecția activităților.
+
 ### Membrii grupului
 
 Linkul de invitație deschis de cineva deja autentificat arată un singur buton
@@ -140,8 +146,8 @@ Un link read-only nou se generează prin ecranul de share. Tokenul brut este afi
 o singură dată la creare și este stocat în baza de date doar sub formă de hash.
 Ecranul permite copierea URL-ului complet și revocarea linkului; generarea unuia
 nou revocă automat linkul anterior. Se poate partaja doar un itinerar aprobat,
-iar vizitatorul vede activitățile pe toate zilele, fără voturi, cheltuieli,
-costuri sau date personale.
+iar vizitatorul vede activitățile pe toate zilele și logistica finală, fără
+voturi, cheltuieli, costuri sau notele private ale propunerilor.
 
 Rute:
 

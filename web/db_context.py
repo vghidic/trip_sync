@@ -114,6 +114,49 @@ def user_context(user):
     }
 
 
+def final_logistics_context(trip, include_costs=True, include_descriptions=True):
+    if trip.final_destination_id is None:
+        return {'accommodation': None, 'transfers': []}
+
+    accommodation = trip.final_accommodation
+    if (
+        accommodation
+        and accommodation.destination_id != trip.final_destination_id
+    ):
+        accommodation = None
+
+    stay = None
+    if accommodation:
+        stay = {
+            'name': accommodation.name,
+            'address': accommodation.address,
+        }
+        if include_descriptions:
+            stay['description'] = accommodation.description
+        if include_costs:
+            stay['cost'] = money(accommodation.estimated_cost, trip.currency)
+
+    transfers = []
+    for transfer in trip.final_transfers.filter(
+        destination_id=trip.final_destination_id,
+    ).order_by('name', 'pk'):
+        item = {
+            'name': transfer.name,
+            'route': transfer.route,
+            'duration': (
+                f'{transfer.duration_minutes} min'
+                if transfer.duration_minutes else ''
+            ),
+        }
+        if include_descriptions:
+            item['description'] = transfer.description
+        if include_costs:
+            item['cost'] = money(transfer.estimated_cost, trip.currency)
+        transfers.append(item)
+
+    return {'accommodation': stay, 'transfers': transfers}
+
+
 def _empty_itinerary_context(trip, lede, nudge):
     return {
         'eyebrow': (
@@ -122,15 +165,15 @@ def _empty_itinerary_context(trip, lede, nudge):
         'title': 'No itinerary yet.',
         'lede': lede,
         'days': [],
-        'day_title': '',
         'day_status': '',
         'entries': [],
         'gap_label': 'Time between plans',
         'nudge': nudge,
+        'logistics': final_logistics_context(trip),
     }
 
 
-def itinerary_context(trip, selected_day=None):
+def itinerary_context(trip):
     destination = trip.final_destination
     if destination is None:
         return _empty_itinerary_context(
@@ -174,31 +217,27 @@ def itinerary_context(trip, selected_day=None):
         return _empty_itinerary_context(
             trip, 'No activities have been scheduled yet.', build_nudge,
         )
-    first_day = ordered_days[0][0]
-    active_day = next(
-        (day for day, _ in ordered_days if day.isoformat() == selected_day),
-        first_day,
-    )
     days = [
         {
-            'num': day.day,
-            'weekday': day.strftime('%a'),
             'note': f'{len(entries)} plans',
-            'key': day.isoformat(),
-            'active': day == active_day,
+            'title': day.strftime('%A, %B ') + str(day.day),
+            'entries': entries,
         }
         for day, entries in ordered_days
     ]
-    active_entries = entries_by_day[active_day]
     return {
-        'eyebrow': f'{destination.city} · {short_date(active_day)}',
+        'eyebrow': destination.city,
         'title': 'The agreed itinerary.',
         'lede': 'Activities selected for the final destination.',
         'days': days,
-        'day_title': active_day.strftime('%A, %B ') + str(active_day.day),
         'day_status': 'Approved' if itinerary.approved_at else 'Draft',
-        'entries': active_entries,
+        'entries': [
+            entry
+            for _, day_entries in ordered_days
+            for entry in day_entries
+        ],
         'gap_label': 'Time between plans',
+        'logistics': final_logistics_context(trip),
         'nudge': {
             'title': 'Final destination selected',
             'note': destination.city,

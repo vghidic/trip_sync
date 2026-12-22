@@ -398,3 +398,19 @@ class PickOneVoteForm(forms.Form):
     def __init__(self, *args, trip, kind, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['option'].queryset = votable(kind, trip)
+
+
+class FinalTransferSelectionForm(forms.Form):
+    transfers = forms.ModelMultipleChoiceField(
+        queryset=TransferProposal.objects.none(),
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    def __init__(self, *args, trip, **kwargs):
+        super().__init__(*args, **kwargs)
+        if trip.final_destination_id:
+            self.fields['transfers'].queryset = votable(
+                KINDS['transfer'],
+                trip,
+            ).filter(destination_id=trip.final_destination_id).order_by('name', 'pk')

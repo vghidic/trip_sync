@@ -18,6 +18,13 @@
   - permite organizatorului să aprobe itinerarul final.
 - Modelul `ItineraryPlan` pentru configurația algoritmului: ore pe zi,
   buget zilnic, activități obligatorii, utilizatorul și timpul ultimei generări.
+- Finalizarea logisticii excursiei, fără să intre în algoritmul activităților:
+  cazarea cu cele mai multe voturi devine finală dacă are câștigător unic;
+  organizatorul rezolvă egalitatea/lipsa voturilor și poate selecta mai multe
+  transferuri aprobate pentru destinația finală.
+- Cazarea și transferurile finale sunt afișate într-o secțiune separată a
+  itinerariului membrilor și a linkului read-only; costurile nu sunt expuse
+  vizitatorilor.
 - În `ItineraryPlan.excluded` se păstrează snapshot-ul explicațiilor pentru
   activitățile excluse la ultima generare.
 - Teste dedicate pentru algoritm și pentru generatorul legat de Django.
