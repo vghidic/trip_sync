@@ -68,7 +68,8 @@
   deschisă. Editarea e posibilă până la aprobare; o propunere respinsă și
   editată revine în așteptare. Ștergerea șterge și voturile.
 - Propuneri și vot pentru cazare și transfer: fiecare membru alege o singură
-  opțiune aprobată (`/decisions/stay/`, `/decisions/transfers/`).
+  opțiune aprobată per destinație (`/decisions/stay/`, `/decisions/transfers/`);
+  ambele tipuri de propuneri sunt asociate orașului.
 - Câmpul `rejection_reason` pe toate cele patru tipuri de propuneri (migrarea
   `0005_proposal_rejection_reason`).
 

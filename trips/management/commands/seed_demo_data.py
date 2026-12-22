@@ -122,9 +122,10 @@ class Command(BaseCommand):
             ('Bairro House', 'Príncipe Real', '1128.00'),
         ]:
             accommodation, _ = AccommodationProposal.objects.get_or_create(
-                trip=trip,
+                destination=destinations['Lisbon'],
                 name=name,
                 defaults={
+                    'trip': trip,
                     'address': address,
                     'estimated_cost': Decimal(cost),
                     'proposed_by': users['jules'],
@@ -136,14 +137,20 @@ class Command(BaseCommand):
 
         for key in ['jules', 'theo', 'maya']:
             AccommodationVote.objects.get_or_create(
-                trip=trip,
+                destination=destinations['Lisbon'],
                 user=users[key],
-                defaults={'accommodation': accommodations['Casa do Pátio']},
+                defaults={
+                    'trip': trip,
+                    'accommodation': accommodations['Casa do Pátio'],
+                },
             )
         AccommodationVote.objects.get_or_create(
-            trip=trip,
+            destination=destinations['Lisbon'],
             user=users['leo'],
-            defaults={'accommodation': accommodations['Alfama Loft']},
+            defaults={
+                'trip': trip,
+                'accommodation': accommodations['Alfama Loft'],
+            },
         )
 
         transfers = {}
@@ -153,9 +160,10 @@ class Command(BaseCommand):
             ('Metro together', 'Walk and metro to Lisbon airport', '18.00', 70),
         ]:
             transfer, _ = TransferProposal.objects.get_or_create(
-                trip=trip,
+                destination=destinations['Lisbon'],
                 name=name,
                 defaults={
+                    'trip': trip,
                     'route': route,
                     'estimated_cost': Decimal(cost),
                     'duration_minutes': duration,
@@ -168,14 +176,14 @@ class Command(BaseCommand):
 
         for key in ['jules', 'theo', 'maya']:
             TransferVote.objects.get_or_create(
-                trip=trip,
+                destination=destinations['Lisbon'],
                 user=users[key],
-                defaults={'transfer': transfers['One shared van']},
+                defaults={'trip': trip, 'transfer': transfers['One shared van']},
             )
         TransferVote.objects.get_or_create(
-            trip=trip,
+            destination=destinations['Lisbon'],
             user=users['leo'],
-            defaults={'transfer': transfers['Two taxis']},
+            defaults={'trip': trip, 'transfer': transfers['Two taxis']},
         )
 
         activities = {}

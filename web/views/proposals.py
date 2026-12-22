@@ -44,7 +44,7 @@ PROPOSE_COPY = {
         'submit': 'Propose stay',
         'next_steps': [
             'The organizer approves or rejects it.',
-            'Once approved, everyone picks the one stay they prefer.',
+            'Once approved, everyone picks one preferred stay per destination.',
         ],
     },
     'transfer': {
@@ -55,7 +55,7 @@ PROPOSE_COPY = {
         'submit': 'Propose transfer',
         'next_steps': [
             'The organizer approves or rejects it.',
-            'Once approved, everyone picks the one transfer they prefer.',
+            'Once approved, everyone picks one preferred transfer per destination.',
         ],
     },
 }
@@ -70,7 +70,7 @@ def _form_page(request, trip, kind, form, copy):
         'voting_closed': trip.voting_closed_at is not None,
         'has_destinations': (
             form.fields['destination'].queryset.exists()
-            if kind.slug == 'activity'
+            if 'destination' in form.fields
             else True
         ),
     })
@@ -169,10 +169,18 @@ def proposal_delete(request, slug, kind, pk):
         return redirect('web:decisions', slug=slug)
 
     vote_count = kind.votes(proposal).count()
-    own_activities = (
-        proposal.activity_proposals.exclude(status=ProposalStatus.REMOVED).count()
-        if kind.slug == 'destination' else 0
-    )
+    own_dependent_proposals = 0
+    if kind.slug == 'destination':
+        own_dependent_proposals = sum(
+            queryset.filter(proposed_by=request.user)
+            .exclude(status=ProposalStatus.REMOVED)
+            .count()
+            for queryset in (
+                proposal.activity_proposals,
+                proposal.accommodation_proposals,
+                proposal.transfer_proposals,
+            )
+        )
     context = _shell_for_trip('decisions', trip)
     context.update({
         'nav_section': 'trips',
@@ -181,7 +189,7 @@ def proposal_delete(request, slug, kind, pk):
         'proposal_title': kind.title(proposal),
         'proposal_meta': kind.meta(proposal, trip),
         'vote_count': vote_count,
-        'own_activities': own_activities,
+        'own_dependent_proposals': own_dependent_proposals,
     })
     return render(request, 'web/decisions/proposal_delete.html', context)
 

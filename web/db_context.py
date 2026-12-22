@@ -7,7 +7,14 @@ from django.contrib.auth import get_user_model
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 
-from trips.models import ProposalStatus, ReadOnlyShareLink, Trip, TripInvitation
+from trips.models import (
+    AccommodationProposal,
+    ProposalStatus,
+    ReadOnlyShareLink,
+    TransferProposal,
+    Trip,
+    TripInvitation,
+)
 
 # Proposals still in the running. Rejected and deleted ones are out of the
 # decisions count and the itinerary build.
@@ -55,14 +62,26 @@ def trip_context(trip):
         ),
         'decisions_settled': (
             trip.destinations.filter(status=ProposalStatus.APPROVED).count()
-            + trip.accommodation_proposals.filter(status=ProposalStatus.APPROVED).count()
-            + trip.transfer_proposals.filter(status=ProposalStatus.APPROVED).count()
+            + AccommodationProposal.objects.filter(
+                trip=trip,
+                status=ProposalStatus.APPROVED,
+            ).count()
+            + TransferProposal.objects.filter(
+                trip=trip,
+                status=ProposalStatus.APPROVED,
+            ).count()
             + int(trip.final_destination_id is not None)
         ),
         'decisions_total': (
             trip.destinations.filter(status__in=OPEN_STATUSES).count()
-            + trip.accommodation_proposals.filter(status__in=OPEN_STATUSES).count()
-            + trip.transfer_proposals.filter(status__in=OPEN_STATUSES).count()
+            + AccommodationProposal.objects.filter(
+                trip=trip,
+                status__in=OPEN_STATUSES,
+            ).count()
+            + TransferProposal.objects.filter(
+                trip=trip,
+                status__in=OPEN_STATUSES,
+            ).count()
             + 1
         ),
         'photo': destination.city.lower() if destination else 'default',

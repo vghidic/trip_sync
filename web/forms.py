@@ -304,10 +304,20 @@ class ActivityProposalForm(forms.ModelForm):
 class AccommodationProposalForm(forms.ModelForm):
     class Meta:
         model = AccommodationProposal
-        fields = ['name', 'address', 'estimated_cost', 'description']
+        fields = ['destination', 'name', 'address', 'estimated_cost', 'description']
+        widgets = {
+            'destination': forms.Select(attrs={'class': 'select'}),
+        }
 
     def __init__(self, *args, trip, proposed_by, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['destination'].queryset = Destination.objects.filter(
+            trip=trip,
+        ).exclude(status__in=[
+            ProposalStatus.REJECTED,
+            ProposalStatus.REMOVED,
+        ])
+        self.fields['destination'].empty_label = 'Choose a destination'
         self.instance.trip = trip
         self.instance.proposed_by = proposed_by
 
@@ -315,10 +325,27 @@ class AccommodationProposalForm(forms.ModelForm):
 class TransferProposalForm(forms.ModelForm):
     class Meta:
         model = TransferProposal
-        fields = ['name', 'route', 'estimated_cost', 'duration_minutes', 'description']
+        fields = [
+            'destination',
+            'name',
+            'route',
+            'estimated_cost',
+            'duration_minutes',
+            'description',
+        ]
+        widgets = {
+            'destination': forms.Select(attrs={'class': 'select'}),
+        }
 
     def __init__(self, *args, trip, proposed_by, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['destination'].queryset = Destination.objects.filter(
+            trip=trip,
+        ).exclude(status__in=[
+            ProposalStatus.REJECTED,
+            ProposalStatus.REMOVED,
+        ])
+        self.fields['destination'].empty_label = 'Choose a destination'
         self.instance.trip = trip
         self.instance.proposed_by = proposed_by
 

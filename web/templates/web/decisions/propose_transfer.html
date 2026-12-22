@@ -2,6 +2,20 @@
 
 {% block fields %}
   <div class="field">
+    <label class="field__label" for="transfer-destination">Destination</label>
+    <select class="select{% if form.destination.errors %} input--invalid{% endif %}"
+            id="transfer-destination" name="destination">
+      <option value="">Choose a destination</option>
+      {% for destination in form.destination.field.queryset %}
+        <option value="{{ destination.pk }}"{% if form.destination.value|stringformat:"s" == destination.pk|stringformat:"s" %} selected{% endif %}>
+          {{ destination.city }}, {{ destination.country }}
+        </option>
+      {% endfor %}
+    </select>
+    {% for error in form.destination.errors %}<p class="field__error">{{ error }}</p>{% endfor %}
+  </div>
+
+  <div class="field">
     <label class="field__label" for="transfer-name">How</label>
     <input class="input{% if form.name.errors %} input--invalid{% endif %}"
            id="transfer-name" name="name" type="text" maxlength="200"
@@ -61,10 +75,10 @@
   <div class="banner flow-lg">
     <svg class="icon banner__icon" aria-hidden="true"><use href="#i-train"></use></svg>
     <div class="banner__body">
-      <p class="banner__title">Everyone backs one transfer.</p>
+      <p class="banner__title">Everyone backs one transfer per destination.</p>
       <p class="banner__note">
-        Once approved, each member picks the transfer they prefer. Picking
-        another moves their vote.
+        Once approved, each member picks the transfer they prefer in each city.
+        Picking another option in that city moves their vote.
       </p>
     </div>
   </div>

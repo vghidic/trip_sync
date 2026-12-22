@@ -65,16 +65,33 @@ class ProposalTestCase(TestCase):
             start_at=timezone.now(), status=status,
         )
 
-    def stay(self, by, name='Casa do Pátio', status=ProposalStatus.PROPOSED):
+    def stay(
+        self, by, name='Casa do Pátio', status=ProposalStatus.PROPOSED,
+        destination=None,
+    ):
+        destination = destination or self.proposal_destination()
         return AccommodationProposal.objects.create(
-            trip=self.trip, proposed_by=by, name=name,
+            trip=self.trip, destination=destination, proposed_by=by, name=name,
             estimated_cost=Decimal('900.00'), status=status,
         )
 
-    def transfer(self, by, name='Shared van', status=ProposalStatus.PROPOSED):
+    def transfer(
+        self, by, name='Shared van', status=ProposalStatus.PROPOSED,
+        destination=None,
+    ):
+        destination = destination or self.proposal_destination()
         return TransferProposal.objects.create(
-            trip=self.trip, proposed_by=by, name=name,
+            trip=self.trip, destination=destination, proposed_by=by, name=name,
             estimated_cost=Decimal('60.00'), status=status,
+        )
+
+    def proposal_destination(self):
+        destination = Destination.objects.filter(
+            trip=self.trip,
+            status__in=[ProposalStatus.PROPOSED, ProposalStatus.APPROVED],
+        ).first()
+        return destination or self.destination(
+            self.organizer, status=ProposalStatus.APPROVED,
         )
 
     def close_voting(self):
@@ -101,6 +118,31 @@ class DecisionCountTests(ProposalTestCase):
 
 class EditProposalTests(ProposalTestCase):
     """SCRUM-16: I can edit only my own proposals, while voting is open."""
+
+    def test_author_can_assign_a_destination_to_a_legacy_unassigned_stay(self):
+        destination = self.proposal_destination()
+        stay = AccommodationProposal.objects.create(
+            trip=self.trip,
+            proposed_by=self.member,
+            name='Old stay',
+            estimated_cost=Decimal('700.00'),
+        )
+        self.client.force_login(self.member)
+
+        response = self.client.post(
+            self.url('proposal_edit', 'accommodation', stay.pk),
+            {
+                'destination': destination.pk,
+                'name': 'Old stay',
+                'address': '',
+                'estimated_cost': '700.00',
+                'description': '',
+            },
+        )
+
+        self.assertRedirects(response, self.url('decisions'), fetch_redirect_response=False)
+        stay.refresh_from_db()
+        self.assertEqual(stay.destination, destination)
 
     def test_author_edits_own_destination(self):
         porto = self.destination(self.member)
@@ -210,7 +252,12 @@ class DeleteProposalTests(ProposalTestCase):
 
     def test_deleting_a_stay_frees_the_votes_cast_for_it(self):
         stay = self.stay(self.member, status=ProposalStatus.APPROVED)
-        AccommodationVote.objects.create(trip=self.trip, accommodation=stay, user=self.organizer)
+        AccommodationVote.objects.create(
+            trip=self.trip,
+            destination=stay.destination,
+            accommodation=stay,
+            user=self.organizer,
+        )
         self.client.force_login(self.member)
 
         self.client.post(self.url('proposal_delete', 'accommodation', stay.pk))
@@ -393,12 +440,13 @@ class ApprovedOnlyVotingTests(ProposalTestCase):
 
 
 class StayAndTransferTests(ProposalTestCase):
-    """Proposing and voting on stays and transfers: one pick per member."""
+    """Proposing and voting on stays and transfers: one pick per member per destination."""
 
     def test_member_proposes_a_stay(self):
         self.client.force_login(self.member)
 
         response = self.client.post(self.url('propose', 'accommodation'), {
+            'destination': self.proposal_destination().pk,
             'name': 'Alfama Loft', 'address': 'Alfama',
             'estimated_cost': '936', 'description': '',
         })
@@ -409,11 +457,14 @@ class StayAndTransferTests(ProposalTestCase):
             (stay.name, stay.trip, stay.proposed_by, stay.status),
             ('Alfama Loft', self.trip, self.member, ProposalStatus.PROPOSED),
         )
+        self.assertIsNotNone(stay.destination_id)
 
     def test_member_proposes_a_transfer(self):
         self.client.force_login(self.member)
+        destination = self.proposal_destination()
 
         self.client.post(self.url('propose', 'transfer'), {
+            'destination': destination.pk,
             'name': 'Metro', 'route': 'Airport to Baixa',
             'estimated_cost': '18', 'duration_minutes': '40',
         })
@@ -421,6 +472,23 @@ class StayAndTransferTests(ProposalTestCase):
         transfer = TransferProposal.objects.get()
         self.assertEqual((transfer.name, transfer.duration_minutes), ('Metro', 40))
         self.assertEqual(transfer.proposed_by, self.member)
+        self.assertEqual(transfer.destination, destination)
+
+    def test_member_must_choose_a_destination_for_stay_and_transfer(self):
+        self.client.force_login(self.member)
+        self.proposal_destination()
+
+        stay_response = self.client.post(self.url('propose', 'accommodation'), {
+            'name': 'Casa do Pátio', 'estimated_cost': '900',
+        })
+        transfer_response = self.client.post(self.url('propose', 'transfer'), {
+            'name': 'Metro', 'route': 'Airport to Baixa', 'estimated_cost': '18',
+        })
+
+        self.assertIn('destination', stay_response.context['form'].errors)
+        self.assertIn('destination', transfer_response.context['form'].errors)
+        self.assertFalse(AccommodationProposal.objects.exists())
+        self.assertFalse(TransferProposal.objects.exists())
 
     def test_picking_another_stay_moves_the_vote(self):
         casa = self.stay(self.member, status=ProposalStatus.APPROVED)
@@ -432,6 +500,55 @@ class StayAndTransferTests(ProposalTestCase):
 
         vote = AccommodationVote.objects.get()
         self.assertEqual((vote.user, vote.accommodation), (self.member, loft))
+        self.assertEqual(vote.destination, casa.destination)
+
+    def test_member_can_vote_once_per_destination(self):
+        lisbon = self.destination(self.organizer, 'Lisbon', ProposalStatus.APPROVED)
+        porto = self.destination(self.organizer, 'Porto', ProposalStatus.APPROVED)
+        lisbon_stay = self.stay(
+            self.member, 'Lisbon stay', ProposalStatus.APPROVED, lisbon,
+        )
+        porto_stay = self.stay(
+            self.member, 'Porto stay', ProposalStatus.APPROVED, porto,
+        )
+        self.client.force_login(self.member)
+
+        self.client.post(self.url('decision', 'stay'), {'option': lisbon_stay.pk})
+        self.client.post(self.url('decision', 'stay'), {'option': porto_stay.pk})
+
+        votes = AccommodationVote.objects.filter(user=self.member)
+        self.assertEqual(votes.count(), 2)
+        self.assertEqual(
+            set(votes.values_list('destination_id', 'accommodation_id')),
+            {
+                (lisbon.pk, lisbon_stay.pk),
+                (porto.pk, porto_stay.pk),
+            },
+        )
+
+    def test_member_can_vote_once_per_destination_for_transfers(self):
+        lisbon = self.destination(self.organizer, 'Lisbon', ProposalStatus.APPROVED)
+        porto = self.destination(self.organizer, 'Porto', ProposalStatus.APPROVED)
+        lisbon_transfer = self.transfer(
+            self.member, 'Lisbon transfer', ProposalStatus.APPROVED, lisbon,
+        )
+        porto_transfer = self.transfer(
+            self.member, 'Porto transfer', ProposalStatus.APPROVED, porto,
+        )
+        self.client.force_login(self.member)
+
+        self.client.post(self.url('decision', 'transfers'), {'option': lisbon_transfer.pk})
+        self.client.post(self.url('decision', 'transfers'), {'option': porto_transfer.pk})
+
+        votes = TransferVote.objects.filter(user=self.member)
+        self.assertEqual(votes.count(), 2)
+        self.assertEqual(
+            set(votes.values_list('destination_id', 'transfer_id')),
+            {
+                (lisbon.pk, lisbon_transfer.pk),
+                (porto.pk, porto_transfer.pk),
+            },
+        )
 
     def test_unapproved_transfer_cannot_be_voted_on(self):
         van = self.transfer(self.member)
@@ -452,7 +569,10 @@ class StayAndTransferTests(ProposalTestCase):
 
     def test_only_the_organizer_sees_who_voted_for_what(self):
         van = self.transfer(self.member, status=ProposalStatus.APPROVED)
-        TransferVote.objects.create(trip=self.trip, transfer=van, user=self.member)
+        TransferVote.objects.create(
+            trip=self.trip,
+            destination=van.destination, transfer=van, user=self.member,
+        )
 
         self.client.force_login(self.organizer)
         organizer_page = self.client.get(self.url('decision', 'transfers'))

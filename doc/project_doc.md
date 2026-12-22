@@ -90,12 +90,12 @@ Un grup de prieteni poate decide rapid și echitabil ce activități include în
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | R-01 | Costul total al activităților selectate de algoritm nu poate depăși bugetul grupului. Costul unei activități este împărțit egal per persoană.                             |
 | R-02 | Scorul de preferință este un număr întreg între 1 și 5.                                                                                                                   |
-| R-03 | Un participant are cel mult un vot curent pentru fiecare destinație și activitate, pe care îl poate modifica până la închiderea votării.                                      |
+| R-03 | Un participant are cel mult un vot curent pentru fiecare destinație și activitate, respectiv o opțiune de cazare și transfer per destinație; își poate modifica alegerea până la închiderea votării. |
 | R-04 | Doar membrii unui grup pot vedea și modifica datele grupului.                                                                                                             |
 | R-05 | Doar Organizatorul poate invita participanți, închide votarea, aproba itinerarul final și elimina membri.                                                                 |
 | R-06 | Un Participant poate genera un link read-only pentru Vizitatori, dar acesta oferă acces doar la itinerarul aprobat, fără solduri, costuri individuale sau date personale. |
 | R-07 | Fluxul unei activități este: _Propusă → Aprobată/Respinsă → Votată → Selectată/Exclusă_.                                                                                  |
-| R-08 | Destinațiile se votează prin **da/nu**, iar activitățile prin **scor 1–5**.                                                                                               |
+| R-08 | Destinațiile se votează prin **da/nu**, activitățile prin **scor 1–5**, iar cazările și transferurile prin alegerea unei opțiuni per destinație. |
 | R-09 | Scorul de grup al unei activități se calculează ca medie a scorurilor.                                                                                                    |
 | R-10 | Votarea nu se poate modifica după închidere.                                                                                                                              |
 | R-11 | Durata totală a activităților selectate nu poate depăși numărul de ore pe zile propuse. Numărul de ore dintr-o zi este setat de Organizator.                              |
@@ -140,9 +140,10 @@ Prioritate: **M** = Must, **S** = Should, **C** = Could.
 | ----- | ---------------------------------------------------------------------- | ---------- |
 | FR-14 | Participantul poate vota da/nu o destinație.                           | S          |
 | FR-15 | Participantul poate acorda un scor 1–5 unei activități.                | M          |
-| FR-16 | Participantul își poate modifica votul pentru destinație sau scorul activității înainte de închiderea votării. | S          |
+| FR-16 | Participantul își poate modifica votul, scorul sau opțiunea de cazare/transfer înainte de închiderea votării. | S          |
 | FR-17 | Membrii văd rezultatele agregate; Organizatorul poate vedea toate buletinele individuale. | S          |
-| FR-18 | Organizatorul poate închide votarea pentru destinații și activități.    | C          |
+| FR-18 | Organizatorul poate închide votarea pentru destinații, activități, cazări și transferuri. | C          |
+| FR-23 | Participantul poate alege câte o cazare și un transfer per destinație.  | S          |
 
 ### 6.5 Algoritm de selecție
 

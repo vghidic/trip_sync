@@ -39,7 +39,7 @@ DECISION_KINDS = {
     'stay': 'accommodation',
     'transfers': 'transfer',
 }
-# Stays and transfers: one pick per member, kept in a vote model keyed by trip.
+# Stays and transfers: one pick per member and destination.
 PICK_ONE_VOTES = {
     'accommodation': (AccommodationVote, 'accommodation'),
     'transfer': (TransferVote, 'transfer'),
@@ -61,15 +61,15 @@ DECISION_COPY = {
     'stay': {
         'index': 'Stay vote',
         'title': 'Choose where to stay',
-        'lede': 'Pick the one approved stay you prefer.',
-        'note': 'You back one stay. Picking another moves your vote.',
+        'lede': 'Pick one approved stay in each destination.',
+        'note': 'You back one stay per destination. Picking another in that city moves your vote.',
         'propose_label': 'Propose a stay',
     },
     'transfers': {
         'index': 'Transfer vote',
         'title': 'Choose how to get there',
-        'lede': 'Pick the one approved transfer you prefer.',
-        'note': 'You back one transfer. Picking another moves your vote.',
+        'lede': 'Pick one approved transfer in each destination.',
+        'note': 'You back one transfer per destination. Picking another in that city moves your vote.',
         'propose_label': 'Propose a transfer',
     },
 }
@@ -107,10 +107,11 @@ def _save_vote(request, trip, decision_slug, kind):
         form = PickOneVoteForm(request.POST, trip=trip, kind=kind)
         if form.is_valid():
             vote_model, field = PICK_ONE_VOTES[kind.slug]
+            option = form.cleaned_data['option']
             vote_model.objects.update_or_create(
-                trip=trip,
+                destination=option.destination,
                 user=request.user,
-                defaults={field: form.cleaned_data['option']},
+                defaults={field: option, 'trip': trip},
             )
             messages.success(request, f'Your {kind.label.lower()} vote has been saved.')
         else:
@@ -209,7 +210,9 @@ def _activity_options(trip, user, organizer_view):
 
 def _pick_one_options(trip, user, organizer_view, kind):
     options = []
-    for proposal in votable(kind, trip).prefetch_related('votes__user'):
+    for proposal in votable(kind, trip).select_related(
+        'destination',
+    ).prefetch_related('votes__user'):
         votes = list(proposal.votes.all())
         options.append({
             'id': proposal.pk,
@@ -309,7 +312,7 @@ def _section(trip, user, kind):
     queryset = kind.for_trip(trip).filter(
         status__in=VISIBLE_STATUSES,
     ).select_related(kind.owner_field)
-    if kind.slug == 'activity':
+    if kind.slug in ('activity', 'accommodation', 'transfer'):
         queryset = queryset.select_related('destination')
     items = []
     for proposal in queryset:
@@ -396,10 +399,10 @@ def close_vote(request, slug, decision_slug):
         activity__destination__trip=trip, activity__status=approved,
     ).values_list('user_id', flat=True))
     voter_ids |= set(AccommodationVote.objects.filter(
-        trip=trip, accommodation__status=approved,
+        destination__trip=trip, accommodation__status=approved,
     ).values_list('user_id', flat=True))
     voter_ids |= set(TransferVote.objects.filter(
-        trip=trip, transfer__status=approved,
+        destination__trip=trip, transfer__status=approved,
     ).values_list('user_id', flat=True))
     participants = list(trip.participants.all())
     waiting_on = [_name(p) for p in participants if p.pk not in voter_ids]

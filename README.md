@@ -71,10 +71,12 @@ Fluxul unei propuneri:
    `/trips/<slug>/decisions/proposals/`. Respingerea cere un motiv; propunerea
    respinsă rămâne vizibilă tuturor, cu motivul.
 3. **Votată** – doar propunerile aprobate pot fi votate. Destinațiile se votează
-   cu „da” sau „nu”, activitățile se notează de la 1 la 5, iar pentru cazare și
-   transfer fiecare membru alege o singură opțiune (dacă alege alta, votul se
-   mută). Votul poate fi schimbat până la închiderea votării. Membrii văd
-   rezultatele agregate; organizatorul vede toate buletinele individuale.
+   cu „da” sau „nu”, activitățile se notează de la 1 la 5, iar cazările și
+   transferurile sunt legate de o destinație. Fiecare membru alege o singură
+   cazare și un singur transfer per destinație (dacă alege altă opțiune în
+   același oraș, votul se mută). Votul poate fi schimbat până la închiderea
+   votării. Membrii văd rezultatele agregate; organizatorul vede toate
+   buletinele individuale.
 
 Autorul își poate **edita** propunerea cât timp nu e aprobată și votarea e
 deschisă; o propunere respinsă și apoi editată se întoarce la organizator. Își

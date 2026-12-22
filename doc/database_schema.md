@@ -7,7 +7,9 @@ străine.
 Verificare efectuată la 22.12.2026 împotriva bazei PostgreSQL configurate în
 `trip_sync/settings.py`:
 
-- migrarea `trips.0005_proposal_rejection_reason` este aplicată;
+- migrarea
+  `trips.0006_remove_accommodationvote_unique_accommodation_vote_per_trip_user_and_more`
+  este aplicată;
 - migrarea `planner.0001_initial` este aplicată;
 - structura descrisă mai jos corespunde tabelelor și coloanelor din baza actuală;
 - în PostgreSQL, câmpurile JSON sunt stocate ca `jsonb`.
@@ -106,6 +108,7 @@ erDiagram
     ACCOMMODATION_PROPOSAL {
         int id PK
         int trip_id FK
+        int destination_id FK
         int proposed_by_id FK
         string name
         text description
@@ -119,6 +122,7 @@ erDiagram
     ACCOMMODATION_VOTE {
         int id PK
         int trip_id FK
+        int destination_id FK
         int accommodation_id FK
         int user_id FK
         datetime created_at
@@ -127,6 +131,7 @@ erDiagram
     TRANSFER_PROPOSAL {
         int id PK
         int trip_id FK
+        int destination_id FK
         int proposed_by_id FK
         string name
         text description
@@ -141,6 +146,7 @@ erDiagram
     TRANSFER_VOTE {
         int id PK
         int trip_id FK
+        int destination_id FK
         int transfer_id FK
         int user_id FK
         datetime created_at
@@ -236,13 +242,17 @@ erDiagram
     USER ||--o{ ACTIVITY_SCORE : gives
 
     TRIP ||--o{ ACCOMMODATION_PROPOSAL : contains
+    DESTINATION o|--o{ ACCOMMODATION_PROPOSAL : locates
     USER ||--o{ ACCOMMODATION_PROPOSAL : proposes
     TRIP ||--o{ ACCOMMODATION_VOTE : scopes
+    DESTINATION o|--o{ ACCOMMODATION_VOTE : scopes
     ACCOMMODATION_PROPOSAL ||--o{ ACCOMMODATION_VOTE : receives
     USER ||--o{ ACCOMMODATION_VOTE : casts
     TRIP ||--o{ TRANSFER_PROPOSAL : contains
+    DESTINATION o|--o{ TRANSFER_PROPOSAL : locates
     USER ||--o{ TRANSFER_PROPOSAL : proposes
     TRIP ||--o{ TRANSFER_VOTE : scopes
+    DESTINATION o|--o{ TRANSFER_VOTE : scopes
     TRANSFER_PROPOSAL ||--o{ TRANSFER_VOTE : receives
     USER ||--o{ TRANSFER_VOTE : casts
 
@@ -270,13 +280,20 @@ erDiagram
 ```
 
 `Trip.total_budget` nu este o coloană persistentă; este calculat ca
-`budget_per_person * numărul participanților`.
+`budget_per_person * numărul participanților`. Destinația este opțională în
+baza de date numai pentru a păstra propunerile istorice ale excursiilor fără
+destinație finală; formularele noi cer asocierea la o destinație. Migrarea
+`0006` leagă propunerile existente de destinația finală a excursiei, când
+aceasta există, și propagă asocierea către voturi. Propunerile rămase fără
+destinație rămân vizibile în contextul excursiei, dar nu pot fi votate până
+când sunt editate și asociate.
 
 Constrângerile de unicitate importante sunt: un participant per pereche
-`trip/user`, un vot per pereche propunere/utilizator, un scor per pereche
-activitate/utilizator, un share per pereche cheltuială/utilizator și un singur
-itinerar per destinație. `ItineraryPlan` este unic per excursie, iar legătura
-dintre un plan și o activitate obligatorie este, de asemenea, unică.
+`trip/user`, un vot per pereche destinație/utilizator pentru fiecare dintre
+destinații, cazări și transferuri, un scor per activitate/utilizator, un share
+per cheltuială/utilizator și un singur itinerar per destinație.
+`ItineraryPlan` este unic per excursie, iar legătura dintre un plan și o
+activitate obligatorie este, de asemenea, unică.
 
 În PostgreSQL, entitățile nou adăugate au denumirile fizice:
 
